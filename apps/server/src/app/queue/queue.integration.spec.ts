@@ -1,4 +1,4 @@
-import { Inject, Injectable, Module } from '@nestjs/common';
+import { Inject, Injectable, Logger, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Job, WorkOptions } from 'pg-boss';
 import type { PoolClient } from 'pg';
@@ -52,20 +52,50 @@ describe('define()', () => {
     const name = queueName('define');
     await queue.define(name);
     await expect(queue.define(name)).resolves.toBeUndefined();
-    await expect(
-      queue.define(name, {
-        retryLimit: 5,
-        policy: 'singleton',
-        partition: true,
-        retryDelayMax: 60,
-      }),
-    ).resolves.toBeUndefined();
+  });
+
+  it('updates changeable settings of an existing queue, incl. retryDelayMax and heartbeat', async () => {
+    const queue = await sharedQueue();
+    const name = queueName('define-update');
+    await queue.define(name, { retryBackoff: true, retryDelayMax: 60 });
+    await queue.define(name, {
+      retryLimit: 5,
+      retryBackoff: true,
+      retryDelayMax: 120,
+      heartbeatSeconds: 30,
+    });
 
     const stored = await queue.pgBoss.getQueue(name);
-    expect(stored?.retryLimit).toBe(5);
-    // Settings fixed at creation stay as created.
-    expect(stored?.policy).toBe('standard');
-    expect(stored?.partition).toBe(false);
+    expect(stored).toMatchObject({
+      retryLimit: 5,
+      retryDelayMax: 120,
+      heartbeatSeconds: 30,
+    });
+  });
+
+  it('keeps policy and partition as created and warns on a mismatch', async () => {
+    const warnings: string[] = [];
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation((message) => void warnings.push(String(message)));
+    try {
+      const queue = await sharedQueue();
+      const name = queueName('define-fixed');
+      await queue.define(name);
+      await queue.define(name, { policy: 'standard', partition: false });
+      expect(warnings).toEqual([]);
+
+      await queue.define(name, { policy: 'singleton', partition: true });
+      const stored = await queue.pgBoss.getQueue(name);
+      expect(stored?.policy).toBe('standard');
+      expect(stored?.partition).toBe(false);
+      expect(warnings).toEqual([
+        `queue ${name}: policy is fixed at creation; keeping the stored value`,
+        `queue ${name}: partition is fixed at creation; keeping the stored value`,
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('API and worker defining the same queue at once both succeed', async () => {
@@ -364,11 +394,21 @@ describe('ROLE', () => {
 });
 
 describe('Nest wiring', () => {
-  /** Open connections of one pg-boss process, by its `application_name`. */
-  async function connections(role: string): Promise<number> {
+  /** A database of its own, so no other test's connections are counted. */
+  const DATABASE = 'wiring';
+  let databaseUrl: string;
+
+  beforeAll(async () => {
+    await bed.pool.query(`CREATE DATABASE ${DATABASE}`);
+    const url = new URL(bed.databaseUrl);
+    url.pathname = `/${DATABASE}`;
+    databaseUrl = url.toString();
+  });
+
+  async function connections(): Promise<number> {
     const { rows } = await bed.pool.query<{ n: string }>(
-      'SELECT count(*) AS n FROM pg_stat_activity WHERE application_name = $1',
-      [`vectora-${role}`],
+      'SELECT count(*) AS n FROM pg_stat_activity WHERE datname = $1',
+      [DATABASE],
     );
     return Number(rows[0]?.n);
   }
@@ -383,23 +423,25 @@ describe('Nest wiring', () => {
   class FeatureModule {}
 
   it('ROLE=worker: an application context without HTTP that starts and stops the queue', async () => {
-    // Other tests keep their own `vectora-worker` connections open; count only this context's.
-    const before = await connections('worker');
+    const sigtermListeners = process.listenerCount('SIGTERM');
     const context = await createWorkerContext({
       module: class WorkerRoot {},
       imports: [
-        QueueModule.forRoot({ role: 'worker', databaseUrl: bed.databaseUrl }),
+        QueueModule.forRoot({ role: 'worker', databaseUrl }),
         FeatureModule,
       ],
     });
 
     expect('getHttpServer' in context).toBe(false);
+    // enableShutdownHooks(): SIGTERM closes the context and stops the queue gracefully.
+    expect(process.listenerCount('SIGTERM')).toBeGreaterThan(sigtermListeners);
     const { queue } = context.get(IndexingJobs);
     expect(queue.role).toBe('worker');
-    expect(await connections('worker')).toBeGreaterThan(before);
+    expect(await connections()).toBeGreaterThan(0);
 
-    await context.close(); // what SIGTERM triggers through enableShutdownHooks()
-    await waitFor(async () => (await connections('worker')) === before, 10_000);
+    await context.close(); // what the SIGTERM listener does
+    await waitFor(async () => (await connections()) === 0, 10_000);
+    expect(process.listenerCount('SIGTERM')).toBe(sigtermListeners);
   }, 30_000);
 
   it('without DATABASE_URL the module registers no queue and the app still boots', async () => {

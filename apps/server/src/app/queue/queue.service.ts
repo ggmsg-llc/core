@@ -23,13 +23,8 @@ export interface SqlExecutor {
 
 export type QueueDefinition = Omit<Queue, 'name'>;
 
-/** Queue settings pg-boss fixes at creation; `define()` never tries to update them. */
-const CREATE_ONLY = [
-  'policy',
-  'partition',
-  'retryDelayMax',
-  'heartbeatSeconds',
-] as const;
+/** The only queue settings pg-boss fixes at creation (`updateQueue` rejects them). */
+const CREATE_ONLY = ['policy', 'partition'] as const;
 
 export interface QueueServiceOptions {
   /**
@@ -80,17 +75,28 @@ export class QueueService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
-   * Creates the queue, or updates its retry/expiry settings when it already exists. Safe to
-   * call on every start and from every process: settings fixed at creation (policy,
-   * partitioning, retryDelayMax, heartbeat) are left as they are.
+   * Creates the queue, or brings an existing one up to date. Safe to call on every start and
+   * from every process. `policy` and `partition` cannot change after creation: a mismatch with
+   * the stored queue is logged as a warning (names only) and the stored value stays.
    */
   async define(name: string, options: QueueDefinition = {}): Promise<void> {
-    if (!(await this.boss.getQueue(name))) {
+    const stored = await this.boss.getQueue(name);
+    if (!stored) {
       await this.boss.createQueue(name, options);
       return;
     }
     const update: Record<string, unknown> = { ...options };
-    for (const key of CREATE_ONLY) delete update[key];
+    for (const key of CREATE_ONLY) {
+      const wanted = options[key];
+      const current =
+        key === 'policy' ? (stored.policy ?? 'standard') : !!stored.partition;
+      if (wanted !== undefined && wanted !== current) {
+        this.logger.warn(
+          `queue ${name}: ${key} is fixed at creation; keeping the stored value`,
+        );
+      }
+      delete update[key];
+    }
     if (Object.keys(update).length > 0) {
       await this.boss.updateQueue(name, update as UpdateQueueOptions);
     }
