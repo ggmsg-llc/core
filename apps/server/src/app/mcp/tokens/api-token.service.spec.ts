@@ -67,17 +67,32 @@ describe('ApiTokenService', () => {
     expect(await service.revoke('ffffffffffffffff')).toBeUndefined();
   });
 
-  it('expires a token after its TTL; ttlDays null never expires', async () => {
+  it('expires a token after its TTL', async () => {
     const { service, advance } = setup();
     const short = await service.issue({ ...base, ttlDays: 1 });
-    const forever = await service.issue({ ...base, ttlDays: null });
 
     advance(24 * 60 * 60 * 1000 - 1);
     expect(await service.authenticate(short.token)).not.toBeNull();
     advance(1);
     expect(await service.authenticate(short.token)).toBeNull();
-    expect(forever.record.expiresAt).toBeNull();
-    expect(await service.authenticate(forever.token)).not.toBeNull();
+  });
+
+  it('allows a TTL of up to 90 days and nothing longer or open-ended (VX-ADR-22)', async () => {
+    const { service, advance } = setup();
+    const longest = await service.issue({ ...base, ttlDays: 90 });
+
+    expect(longest.record.expiresAt).toBe('2027-03-01T00:00:00.000Z');
+    await expect(service.issue({ ...base, ttlDays: 91 })).rejects.toThrow(
+      /at most 90 days/,
+    );
+    for (const ttlDays of [Number.POSITIVE_INFINITY, Number.NaN, null]) {
+      await expect(
+        service.issue({ ...base, ttlDays: ttlDays as number }),
+      ).rejects.toThrow();
+    }
+
+    advance(90 * 24 * 60 * 60 * 1000);
+    expect(await service.authenticate(longest.token)).toBeNull();
   });
 
   it('refuses tokens without a name, scope, project or with a bad TTL or unknown scope', async () => {

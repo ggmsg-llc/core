@@ -1,13 +1,24 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { ApiTokenScope } from '@vectora-os/contracts';
-import type { ApiTokenRecord } from './api-token.js';
+import {
+  API_TOKEN_MAX_TTL_DAYS,
+  type ApiTokenRecord,
+  DAY_MS,
+} from './api-token.js';
 
 export const API_TOKEN_STORE = Symbol('ApiTokenStore');
 
 const isString = (value: unknown): value is string => typeof value === 'string';
-const isDate = (value: unknown): boolean =>
+const isDate = (value: unknown): value is string =>
   isString(value) && !Number.isNaN(Date.parse(value));
+
+/** VX-ADR-22: a record without an expiry, or living longer than the maximum TTL, is not trusted. */
+function hasAllowedLifetime(createdAt: unknown, expiresAt: unknown): boolean {
+  if (!isDate(createdAt) || !isDate(expiresAt)) return false;
+  const lifetime = Date.parse(expiresAt) - Date.parse(createdAt);
+  return lifetime > 0 && lifetime <= API_TOKEN_MAX_TTL_DAYS * DAY_MS;
+}
 
 /** Shape and value check of a stored record; a token with a broken record must not authenticate. */
 export function isApiTokenRecord(value: unknown): value is ApiTokenRecord {
@@ -25,8 +36,7 @@ export function isApiTokenRecord(value: unknown): value is ApiTokenRecord {
     Array.isArray(r['projectIds']) &&
     r['projectIds'].length > 0 &&
     r['projectIds'].every(isString) &&
-    isDate(r['createdAt']) &&
-    (r['expiresAt'] === null || isDate(r['expiresAt'])) &&
+    hasAllowedLifetime(r['createdAt'], r['expiresAt']) &&
     (r['revokedAt'] === null || isDate(r['revokedAt']))
   );
 }

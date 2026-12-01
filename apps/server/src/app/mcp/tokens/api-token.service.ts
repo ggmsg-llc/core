@@ -1,7 +1,9 @@
 import { ApiTokenScope } from '@vectora-os/contracts';
 import {
+  API_TOKEN_MAX_TTL_DAYS,
   type ApiTokenPrincipal,
   type ApiTokenRecord,
+  DAY_MS,
   generateToken,
   hashSecret,
   parseToken,
@@ -13,11 +15,9 @@ export interface IssueTokenInput {
   name: string;
   scopes: ApiTokenScope[];
   projectIds: string[];
-  /** Lifetime in days; `null` = no expiry. */
-  ttlDays: number | null;
+  /** Lifetime in days: more than 0 and at most `API_TOKEN_MAX_TTL_DAYS` (VX-ADR-22). */
+  ttlDays: number;
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export class ApiTokenService {
   constructor(
@@ -35,8 +35,10 @@ export class ApiTokenService {
     if (input.projectIds.length === 0)
       throw new Error('At least one project (or "*") is required');
     for (const scope of input.scopes) ApiTokenScope.parse(scope);
-    if (input.ttlDays !== null && !(input.ttlDays > 0))
-      throw new Error('TTL must be positive');
+    if (!(input.ttlDays > 0 && input.ttlDays <= API_TOKEN_MAX_TTL_DAYS))
+      throw new Error(
+        `TTL must be more than 0 and at most ${API_TOKEN_MAX_TTL_DAYS} days`,
+      );
 
     const { id, secret, token } = generateToken();
     const createdAt = this.now();
@@ -47,12 +49,9 @@ export class ApiTokenService {
       scopes: [...new Set(input.scopes)],
       projectIds: [...new Set(input.projectIds)],
       createdAt: createdAt.toISOString(),
-      expiresAt:
-        input.ttlDays === null
-          ? null
-          : new Date(
-              createdAt.getTime() + input.ttlDays * DAY_MS,
-            ).toISOString(),
+      expiresAt: new Date(
+        createdAt.getTime() + input.ttlDays * DAY_MS,
+      ).toISOString(),
       revokedAt: null,
     };
     await this.store.put(record);
@@ -81,11 +80,7 @@ export class ApiTokenService {
     if (!record || !secretMatches(parsed.secret, record.secretHash))
       return null;
     if (record.revokedAt) return null;
-    if (
-      record.expiresAt &&
-      Date.parse(record.expiresAt) <= this.now().getTime()
-    )
-      return null;
+    if (Date.parse(record.expiresAt) <= this.now().getTime()) return null;
     return {
       tokenId: record.id,
       scopes: record.scopes,

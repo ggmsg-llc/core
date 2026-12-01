@@ -15,7 +15,7 @@ docker compose exec vectora node tokens.js create --name laptop --project demo
 pnpm nx run server:token --output-style=static -- create --name laptop --project demo
 ```
 
-Options: `--project <id>` (repeatable; `*` = every project), `--scope mcp:read` (default), `--ttl-days 30` (default; `0` = no expiry). Other commands: `list`, `revoke <token-id>`. A revoked token stops working on the next request, without a restart.
+Options: `--project <id>` (repeatable; `*` = every project), `--scope mcp:read` (default), `--ttl-days 30` (default; at most `90`). Every token expires (VX-ADR-22); to keep access, create a new token and revoke the old one. Other commands: `list`, `revoke <token-id>`. A revoked token stops working on the next request, without a restart.
 
 Put the token in the `VECTORA_TOKEN` environment variable of your shell. Do not paste it into files you commit.
 
@@ -49,6 +49,6 @@ Requests with a foreign `Host` or `Origin` get `403`; without a valid, unexpired
 
 Run the image through `deploy/docker-compose.yml`: the container listens on `0.0.0.0`, and only compose limits the published port to `127.0.0.1`. A plain `docker run -p 8080:8080` exposes `/mcp` on every interface of the host; use `-p 127.0.0.1:8080:8080`.
 
-Known spike limitations: the token file has no lock, so a `revoke` racing a `create` can be lost (re-run `list` to confirm); `--ttl-days 0` issues a token that never expires. Both go away with the database-backed store.
+Known spike limitation: the token file has no lock, so a `revoke` racing a `create` can be lost (re-run `list` to confirm); it goes away with the database-backed store. A stored token without an expiry date, or with a lifetime over 90 days (such as one issued with `--ttl-days 0` by an early build of the spike), no longer authenticates — create a new one.
 
 The endpoint is stateless: `POST` only; `GET` and `DELETE` return `405`.

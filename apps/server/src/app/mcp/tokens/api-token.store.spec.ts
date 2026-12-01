@@ -26,6 +26,15 @@ describe('FileApiTokenStore', () => {
     });
     const broken = [
       { ...record, expiresAt: 'soon' },
+      // VX-ADR-22: no expiry, longer than 90 days, or not after creation.
+      { ...record, expiresAt: null },
+      {
+        ...record,
+        expiresAt: new Date(
+          Date.parse(record.createdAt) + 91 * 24 * 60 * 60 * 1000,
+        ).toISOString(),
+      },
+      { ...record, expiresAt: record.createdAt },
       { ...record, id: 'x' },
       { ...record, scopes: ['mcp:admin'] },
       { ...record, projectIds: [] },
@@ -57,7 +66,7 @@ describe('FileApiTokenStore', () => {
       name: 'agent',
       scopes: ['mcp:read'],
       projectIds: ['*'],
-      ttlDays: null,
+      ttlDays: 90,
     });
     expect(await server.authenticate(token)).not.toBeNull();
 

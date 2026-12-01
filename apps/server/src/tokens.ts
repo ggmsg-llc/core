@@ -1,17 +1,19 @@
 /**
  * API token administration until Settings → Tokens exists in the UI.
  *
- *   node tokens.js create --name <name> --project <id|*> [--project <id>] [--scope mcp:read] [--ttl-days 30|0]
+ *   node tokens.js create --name <name> --project <id|*> [--project <id>] [--scope mcp:read] [--ttl-days 1..90]
  *   node tokens.js list
  *   node tokens.js revoke <token-id>
  *
  * Dev: `pnpm nx run server:token -- create --name me --project demo`.
  * Docker: `docker compose exec vectora node tokens.js create --name me --project demo`.
  * The token is printed once and never stored; only its hash goes to $VECTORA_DATA_DIR/api-tokens.json.
+ * Every token expires: 30 days by default, 90 at most (VX-ADR-22).
  */
 import { parseArgs } from 'node:util';
 import { ApiTokenScope } from '@vectora-os/contracts';
 import { mcpConfigFromEnv } from './app/mcp/mcp.config.js';
+import { API_TOKEN_DEFAULT_TTL_DAYS } from './app/mcp/tokens/api-token.js';
 import { FileApiTokenStore } from './app/mcp/tokens/api-token.store.js';
 import { ApiTokenService } from './app/mcp/tokens/api-token.service.js';
 
@@ -31,18 +33,18 @@ const [command, arg] = positionals;
 
 switch (command) {
   case 'create': {
-    const ttl = Number(values['ttl-days'] ?? '30');
+    const ttl = Number(values['ttl-days'] ?? API_TOKEN_DEFAULT_TTL_DAYS);
     const { token, record } = await service.issue({
       name: values.name ?? '',
       projectIds: values.project ?? [],
       scopes: (values.scope ?? ['mcp:read']).map((scope) =>
         ApiTokenScope.parse(scope),
       ),
-      ttlDays: ttl === 0 ? null : ttl,
+      ttlDays: ttl,
     });
     process.stderr.write(
       `Created token ${record.id} (${record.scopes.join(',')}; projects ${record.projectIds.join(',')}; ` +
-        `expires ${record.expiresAt ?? 'never'}) in ${file}. Shown once:\n`,
+        `expires ${record.expiresAt}) in ${file}. Shown once:\n`,
     );
     process.stdout.write(`${token}\n`);
     break;
@@ -51,7 +53,7 @@ switch (command) {
     for (const r of await service.list()) {
       const state = r.revokedAt
         ? `revoked ${r.revokedAt}`
-        : `expires ${r.expiresAt ?? 'never'}`;
+        : `expires ${r.expiresAt}`;
       process.stdout.write(
         `${r.id}  ${r.name}  ${r.scopes.join(',')}  projects=${r.projectIds.join(',')}  ${state}\n`,
       );

@@ -13,9 +13,15 @@ export interface ApiTokenRecord {
   /** Projects the token may read; `['*']` means every project of the instance. */
   projectIds: string[];
   createdAt: string;
-  expiresAt: string | null;
+  /** Every token expires (VX-ADR-22), at most {@link API_TOKEN_MAX_TTL_DAYS} after `createdAt`. */
+  expiresAt: string;
   revokedAt: string | null;
 }
+
+/** Token lifetime policy, VX-ADR-22: no non-expiring tokens. */
+export const API_TOKEN_DEFAULT_TTL_DAYS = 30;
+export const API_TOKEN_MAX_TTL_DAYS = 90;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Who is calling, after a successful Bearer check. Never carries the token itself. */
 export interface ApiTokenPrincipal {
