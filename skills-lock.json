@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "skills": {
+    "angular-developer": {
+      "source": "angular/angular",
+      "commit": "99535e17870888c4060674cd5f9d1c49cc46e7b7",
+      "sourceType": "github",
+      "skillPath": "skills/dev-skills/angular-developer/SKILL.md",
+      "computedHash": "49160b4840da9dd7dc18f44b170401c4a5e8817f8aeadd6eba0adafaec64aafc"
+    },
+    "nestjs": {
+      "source": "nestjs/agent-skills",
+      "commit": "530e2fcc8fc9b02124e3d2445eca8cdb0195cd3f",
+      "sourceType": "github",
+      "skillPath": "plugins/nestjs/skills/nestjs/SKILL.md",
+      "computedHash": "9f12d8d6bf91e3e4531703ec9f64df3ceebf417b918486a957132aded38cb145"
+    },
+    "nestjs-data": {
+      "source": "nestjs/agent-skills",
+      "commit": "530e2fcc8fc9b02124e3d2445eca8cdb0195cd3f",
+      "sourceType": "github",
+      "skillPath": "plugins/nestjs/skills/nestjs-data/SKILL.md",
+      "computedHash": "a7bd40bebe24bf6298965b02cb859be75e25b32df2b48d7390ef6e4d01165d8b"
+    },
+    "nestjs-feature": {
+      "source": "nestjs/agent-skills",
+      "commit": "530e2fcc8fc9b02124e3d2445eca8cdb0195cd3f",
+      "sourceType": "github",
+      "skillPath": "plugins/nestjs/skills/nestjs-feature/SKILL.md",
+      "computedHash": "7b2a67993bf089f210a714c3062d35f8a45a78e71432196ab9f5546a6aa4e1ff"
+    },
+    "nestjs-testing": {
+      "source": "nestjs/agent-skills",
+      "commit": "530e2fcc8fc9b02124e3d2445eca8cdb0195cd3f",
+      "sourceType": "github",
+      "skillPath": "plugins/nestjs/skills/nestjs-testing/SKILL.md",
+      "computedHash": "8e166862bf6fb9196c1410c1bab51751b8d68561b43b02990078a491775bb725"
+    },
+    "taiga-ui": {
+      "source": "taiga-family/skills",
+      "commit": "81dfac30d096489a16b684198d177d41eb173b10",
+      "sourceType": "github",
+      "skillPath": "taiga-ui/SKILL.md",
+      "computedHash": "0a966f121794c0d50e504491d48803b522826b31117065017cb111e004665a31"
+    }
+  }
+}

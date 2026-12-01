@@ -1,0 +1,33 @@
+# Add files here to ignore them from prettier formatting
+/dist
+/coverage
+/.nx/cache
+/.nx/workspace-data
+.nx/self-healing
+.angular
+pnpm-lock.yaml
+**/dist
+**/out-tsc
+LICENSE
+
+# AI Engineering OS (managed by ai-os update; formatted upstream)
+.agents/
+.aios/
+.aios.yml
+.claude/
+.codex/
+checklists/
+evals/
+integrations/
+playbooks/
+policies/
+project-brain/
+prompts/
+runtime/
+scripts/
+standards/
+templates/
+workflows/
+skills-lock.json
+docs/*
+!docs/adr/

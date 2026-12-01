@@ -1,0 +1,36 @@
+name: ai-checks
+
+# Pre-merge quality gates of AI Engineering OS (policies/quality-gates.json) on every pull request and push to main.
+# Make this job a required status check in the branch protection of main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate agents and skill links
+        run: pnpm run setup:ai
+      - name: Pre-merge quality gates
+        run: pnpm run check

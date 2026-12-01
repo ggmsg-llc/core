@@ -1,0 +1,31 @@
+# AI Engineering OS — project configuration (docs/installation.md).
+# Detected by ai-os init; edit freely — this file belongs to the project.
+version: 1
+project:
+  name: vectora
+  type: developer-platform
+  description: Self-hosted workspace for developers and coding agents (issues, docs, ADRs, knowledge over MCP).
+stack:
+  frontend:
+    - angular
+  backend:
+    - nestjs
+  database:
+    - postgres
+    - pgvector
+  monorepo:
+    - nx
+  infrastructure:
+    - docker
+    - github-actions
+agents:
+  profile: solo-dev
+  auto_stack: true
+  extra: []
+memory:
+  enabled: true
+quality:
+  strict: false
+runtimes:
+  - claude
+  - codex

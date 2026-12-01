@@ -1,0 +1,232 @@
+{
+  "$comment": "Organization config: departments, skill categories, default profile, stack-to-agent mapping. Profiles live in .agents/profiles/<name>.json; the project chooses one in .aios.yml (agents.profile). Override per run: --profile <name> or AI_ORG_PROFILE. Rationale: docs/framework/adr/0002-activation-profiles.md.",
+  "profile": "core",
+  "alwaysLinkSkills": [
+    "orchestration",
+    "project-brain",
+    "council-deliberation"
+  ],
+  "departments": [
+    "product-delivery",
+    "architecture",
+    "engineering",
+    "infrastructure",
+    "security",
+    "quality",
+    "documentation",
+    "decision",
+    "review",
+    "operations",
+    "engineering-excellence",
+    "ai-platform"
+  ],
+  "skillCategories": [
+    "governance",
+    "product",
+    "delivery",
+    "architecture",
+    "design-patterns",
+    "api",
+    "languages-frameworks",
+    "data",
+    "messaging",
+    "infrastructure",
+    "cloud",
+    "observability",
+    "reliability",
+    "performance",
+    "security",
+    "quality",
+    "ai",
+    "documentation",
+    "engineering-excellence",
+    "ai-platform"
+  ],
+  "departmentTitles": {
+    "product-delivery": "Product and delivery",
+    "architecture": "Architecture",
+    "engineering": "Engineering",
+    "infrastructure": "Infrastructure",
+    "security": "Security",
+    "quality": "Quality",
+    "documentation": "Documentation and knowledge",
+    "decision": "Decision board",
+    "review": "Independent review",
+    "operations": "Operations and incidents",
+    "engineering-excellence": "Engineering excellence",
+    "ai-platform": "AI platform"
+  },
+  "categoryTitles": {
+    "governance": "Governance and orchestration",
+    "product": "Product",
+    "delivery": "Delivery and release",
+    "architecture": "Architecture",
+    "design-patterns": "Design patterns",
+    "api": "API",
+    "languages-frameworks": "Languages and frameworks",
+    "data": "Data",
+    "messaging": "Messaging",
+    "infrastructure": "Infrastructure",
+    "cloud": "Cloud",
+    "observability": "Observability",
+    "reliability": "Reliability",
+    "performance": "Performance",
+    "security": "Security",
+    "quality": "Quality",
+    "ai": "AI",
+    "documentation": "Documentation",
+    "engineering-excellence": "Engineering excellence",
+    "ai-platform": "AI platform"
+  },
+  "stackAgents": {
+    "angular": [
+      "frontend-engineer",
+      "accessibility-tester"
+    ],
+    "react": [
+      "frontend-engineer",
+      "accessibility-tester"
+    ],
+    "vue": [
+      "frontend-engineer"
+    ],
+    "nextjs": [
+      "frontend-engineer",
+      "backend-engineer"
+    ],
+    "svelte": [
+      "frontend-engineer"
+    ],
+    "nestjs": [
+      "backend-engineer",
+      "api-engineer"
+    ],
+    "node": [
+      "backend-engineer"
+    ],
+    "express": [
+      "backend-engineer",
+      "api-engineer"
+    ],
+    "fastapi": [
+      "backend-engineer",
+      "api-engineer"
+    ],
+    "python": [
+      "backend-engineer"
+    ],
+    "go": [
+      "backend-engineer"
+    ],
+    "java": [
+      "backend-engineer"
+    ],
+    "graphql": [
+      "api-engineer"
+    ],
+    "grpc": [
+      "api-engineer"
+    ],
+    "postgres": [
+      "database-engineer"
+    ],
+    "postgresql": [
+      "database-engineer"
+    ],
+    "mysql": [
+      "database-engineer"
+    ],
+    "mongodb": [
+      "database-engineer"
+    ],
+    "redis": [
+      "database-engineer"
+    ],
+    "kafka": [
+      "backend-engineer"
+    ],
+    "rabbitmq": [
+      "backend-engineer"
+    ],
+    "opensearch": [
+      "rag-engineer"
+    ],
+    "elasticsearch": [
+      "rag-engineer"
+    ],
+    "docker": [
+      "devops-engineer"
+    ],
+    "kubernetes": [
+      "kubernetes-engineer"
+    ],
+    "terraform": [
+      "terraform-engineer"
+    ],
+    "aws": [
+      "cloud-engineer"
+    ],
+    "azure": [
+      "cloud-engineer"
+    ],
+    "gcp": [
+      "cloud-engineer"
+    ],
+    "github-actions": [
+      "cicd-engineer"
+    ],
+    "react-native": [
+      "mobile-engineer"
+    ],
+    "flutter": [
+      "mobile-engineer"
+    ],
+    "ios": [
+      "mobile-engineer"
+    ],
+    "android": [
+      "mobile-engineer"
+    ],
+    "unity": [
+      "game-engineer"
+    ],
+    "godot": [
+      "game-engineer"
+    ],
+    "unreal": [
+      "game-engineer"
+    ],
+    "phaser": [
+      "game-engineer"
+    ],
+    "llm": [
+      "ai-engineer",
+      "prompt-engineer"
+    ],
+    "openai": [
+      "ai-engineer"
+    ],
+    "anthropic": [
+      "ai-engineer"
+    ],
+    "langchain": [
+      "ai-engineer",
+      "rag-engineer"
+    ],
+    "pgvector": [
+      "rag-engineer"
+    ],
+    "pinecone": [
+      "rag-engineer"
+    ],
+    "mcp": [
+      "mcp-engineer"
+    ],
+    "pytorch": [
+      "ml-engineer"
+    ],
+    "tensorflow": [
+      "ml-engineer"
+    ]
+  }
+}

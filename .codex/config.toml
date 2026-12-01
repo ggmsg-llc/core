@@ -1,0 +1,18 @@
+# MCP servers for Codex (trusted projects). Keep in sync with .mcp.json.
+# Decision and register: VX-ADR-19 (https://app.notion.com/p/4290271f0088815a9f1fe0136806cc86). Variables: .env.example.
+
+[mcp_servers.github]
+url = "https://api.githubcopilot.com/mcp/"
+bearer_token_env_var = "GITHUB_PAT"
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+
+[mcp_servers.taiga-ui]
+command = "node"
+args = ["tools/mcp/dlx.mjs", "@taiga-ui/mcp@0.4.1", "--source-url=https://taiga-ui.dev/llms-full.txt"]
+
+[mcp_servers.postgres]
+command = "node"
+args = ["tools/mcp/postgres.mjs"]
+env_vars = ["MCP_DATABASE_URI"]

@@ -1,0 +1,29 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compileOnSave": false,
+  "files": [],
+  "references": [
+    {
+      "path": "./apps/server"
+    },
+    {
+      "path": "./apps/cli"
+    },
+    {
+      "path": "./packages/contracts"
+    },
+    {
+      "path": "./packages/db"
+    },
+    {
+      "path": "./packages/authz"
+    },
+    {
+      "path": "./packages/knowledge"
+    },
+    {
+      "path": "./packages/agent-protocol"
+    }
+  ],
+  "compilerOptions": {}
+}

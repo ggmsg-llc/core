@@ -1,0 +1,28 @@
+{
+  "$comment": "Project MCP servers for Claude Code; keep in sync with .codex/config.toml. Decision and register: VX-ADR-19 (https://app.notion.com/p/4290271f0088815a9f1fe0136806cc86). Variables: .env.example.",
+  "mcpServers": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PAT}"
+      }
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "taiga-ui": {
+      "command": "node",
+      "args": [
+        "tools/mcp/dlx.mjs",
+        "@taiga-ui/mcp@0.4.1",
+        "--source-url=https://taiga-ui.dev/llms-full.txt"
+      ]
+    },
+    "postgres": {
+      "command": "node",
+      "args": ["tools/mcp/postgres.mjs"]
+    }
+  }
+}

@@ -1,0 +1,41 @@
+# VECTORA: two containers — the app and Postgres with pgvector.
+# Usage: cd deploy && docker compose up -d   →   http://localhost:8080
+name: vectora
+
+services:
+  vectora:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: vectora:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://vectora:${POSTGRES_PASSWORD:-vectora}@postgres:5432/vectora
+      ROLE: all
+    ports:
+      # Bound to localhost by default (MCP DNS-rebinding protection, spec §7).
+      - '127.0.0.1:${VECTORA_PORT:-8080}:8080'
+    volumes:
+      - vectora-data:/data
+
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg19-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vectora
+      POSTGRES_USER: vectora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vectora}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U vectora -d vectora']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  vectora-data:
+  postgres-data:

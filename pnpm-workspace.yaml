@@ -1,0 +1,20 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+allowBuilds:
+  '@swc/core': true
+  nx: true
+  '@parcel/watcher': false
+  unrs-resolver: false
+  '@nestjs/core': false
+  esbuild: false
+  lmdb: false
+  msgpackr-extract: false
+  less: false
+minimumReleaseAgeExclude:
+  - '@taiga-ui/cdk@5.35.0'
+  - '@taiga-ui/core@5.35.0'
+  - '@taiga-ui/i18n@5.35.0'
+  - '@taiga-ui/icons@5.35.0'
+  - '@taiga-ui/kit@5.35.0'
+  - '@taiga-ui/styles@5.35.0'
