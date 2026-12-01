@@ -72,8 +72,9 @@ export function pgBossStep(): MigrationStep {
         );
         await client.query(plan.transaction);
         // CREATE INDEX CONCURRENTLY cannot run in a transaction block, and a multi-statement
-        // query is one: each build goes alone. They are IF NOT EXISTS, so a rerun after a crash
-        // here is safe; an invalid index left by a crash is rebuilt by pg-boss's maintenance.
+        // query is one: each build goes alone, after the version bump has committed. Known gap
+        // (VX-ADR-26): if the process dies between the two, the step reads "up to date" and the
+        // missing indexes are not rebuilt; the queue still works, only slower.
         for (const statement of plan.concurrent) await client.query(statement);
       }
     },

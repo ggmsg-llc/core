@@ -51,12 +51,8 @@ export const PRE_MIGRATE_PREFIX = 'pre-migrate-';
 
 const DUMP_FILE = /^pre-migrate-.+\.dump$/;
 const STDERR_LIMIT = 2_000;
-const INHERITED_TLS = new Set([
-  'PGSSLMODE',
-  'PGSSLROOTCERT',
-  'PGSSLCERT',
-  'PGSSLKEY',
-]);
+/** Client certificate settings pass through; mode and root cert go through pgEnvFromUrl. */
+const INHERITED_TLS = new Set(['PGSSLCERT', 'PGSSLKEY']);
 
 async function freeBytes(dir: string): Promise<number> {
   const fs = await statfs(dir);
@@ -185,13 +181,19 @@ export class PgDumpBackup implements Backup {
     };
     const env: NodeJS.ProcessEnv = { ...process.env };
     // The connection comes from DATABASE_URL only: no DATABASE_URL itself and no stray PG*
-    // settings reach pg_dump, except TLS settings the server process also honours (node-pg
-    // reads PGSSLMODE): those stay unless the URL sets its own.
+    // settings reach pg_dump, except a client certificate. The inherited PGSSLMODE and
+    // PGSSLROOTCERT, which node-pg honours too, are mapped to libpq by pgEnvFromUrl.
     delete env['DATABASE_URL'];
     for (const key of Object.keys(env)) {
       if (key.startsWith('PG') && !INHERITED_TLS.has(key)) delete env[key];
     }
-    Object.assign(env, pgEnvFromUrl(this.options.databaseUrl));
+    Object.assign(
+      env,
+      pgEnvFromUrl(this.options.databaseUrl, {
+        PGSSLMODE: process.env['PGSSLMODE'],
+        PGSSLROOTCERT: process.env['PGSSLROOTCERT'],
+      }),
+    );
 
     return new Promise((resolve, reject) => {
       const child = spawn(command, [...baseArgs, ...args], {

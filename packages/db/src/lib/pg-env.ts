@@ -5,11 +5,21 @@ const SSL_PARAMS = {
   sslkey: 'PGSSLKEY',
 } as const;
 
+/** TLS settings the server process inherits from its environment and node-pg honours. */
+export interface InheritedTls {
+  PGSSLMODE?: string;
+  PGSSLROOTCERT?: string;
+}
+
 /**
  * libpq environment for client tools (pg_dump) from a `postgres://` URL. The password travels in
  * `PGPASSWORD` of the child process only, never as a command-line argument (AGENTS.md).
+ * `inherited`: TLS variables of the server process, used when the URL sets none.
  */
-export function pgEnvFromUrl(databaseUrl: string): Record<string, string> {
+export function pgEnvFromUrl(
+  databaseUrl: string,
+  inherited: InheritedTls = {},
+): Record<string, string> {
   let url: URL;
   try {
     url = new URL(databaseUrl);
@@ -34,26 +44,43 @@ export function pgEnvFromUrl(databaseUrl: string): Record<string, string> {
     const value = url.searchParams.get(param);
     if (value) env[name] = value;
   }
-  const sslmode = sslModeForLibpq(url.searchParams);
+  if (!env['PGSSLROOTCERT'] && inherited.PGSSLROOTCERT) {
+    env['PGSSLROOTCERT'] = inherited.PGSSLROOTCERT;
+  }
+  const sslmode = sslModeForLibpq(url.searchParams, inherited.PGSSLMODE);
   if (sslmode) env['PGSSLMODE'] = sslmode;
+  // node-pg verifies against the public CAs when no CA is given; libpq's equivalent is "system".
+  if (sslmode === 'verify-full' && !env['PGSSLROOTCERT']) {
+    env['PGSSLROOTCERT'] = 'system';
+  }
   return env;
 }
 
 /**
- * TLS for pg_dump must be at least what node-pg uses for the server, or a MITM could strip TLS
- * from the dump connection alone. node-pg also accepts `ssl=true|1` and `sslmode=no-verify`,
- * which libpq does not know: both become `require` (encrypted). Unknown modes fail closed.
+ * pg_dump must be as strict about TLS as the app's own connection, or an attacker on the path could
+ * read the dump the app would refuse to send (OWASP A02). By default node-pg treats `prefer`,
+ * `require`, `verify-ca` and `ssl=true` as TLS with full certificate verification, and libpq does
+ * not: they become `verify-full`. `no-verify` (encrypted, unverified in node-pg) becomes `require`.
+ * With `uselibpqcompat=true` node-pg follows libpq, and the mode passes through as it is. Unknown
+ * modes fail closed.
  */
-function sslModeForLibpq(params: URLSearchParams): string | undefined {
-  const mode = params.get('sslmode');
-  if (mode) {
-    if (mode === 'no-verify') return 'require';
-    if (LIBPQ_SSLMODES.has(mode)) return mode;
+function sslModeForLibpq(
+  params: URLSearchParams,
+  inheritedMode: string | undefined,
+): string | undefined {
+  const libpqCompat = params.get('uselibpqcompat') === 'true';
+  const ssl = params.get('ssl');
+  const mode =
+    params.get('sslmode') ??
+    (ssl === 'true' || ssl === '1' ? 'require' : undefined) ??
+    (inheritedMode || undefined);
+  if (!mode) return undefined;
+  if (mode === 'no-verify') return 'require';
+  if (!LIBPQ_SSLMODES.has(mode)) {
     throw new Error(`DATABASE_URL has an unsupported sslmode "${mode}"`);
   }
-  const ssl = params.get('ssl');
-  if (ssl === 'true' || ssl === '1') return 'require';
-  return undefined;
+  if (libpqCompat || mode === 'disable' || mode === 'allow') return mode;
+  return 'verify-full';
 }
 
 const LIBPQ_SSLMODES = new Set([

@@ -28,21 +28,60 @@ describe('pgEnvFromUrl', () => {
     });
   });
 
-  it('maps node-pg TLS settings to libpq so pg_dump is never less protected', () => {
-    expect(pgEnvFromUrl('postgres://h/db?ssl=true')['PGSSLMODE']).toBe(
-      'require',
-    );
-    expect(pgEnvFromUrl('postgres://h/db?ssl=1')['PGSSLMODE']).toBe('require');
-    expect(pgEnvFromUrl('postgres://h/db?sslmode=no-verify')['PGSSLMODE']).toBe(
-      'require',
-    );
+  it('makes pg_dump as strict about TLS as node-pg (verify-full unless libpq semantics are asked for)', () => {
+    const mode = (url: string, inherited = {}) => pgEnvFromUrl(url, inherited);
+    for (const q of [
+      'ssl=true',
+      'ssl=1',
+      'sslmode=prefer',
+      'sslmode=require',
+      'sslmode=verify-ca',
+      'sslmode=verify-full',
+    ]) {
+      expect(mode(`postgres://h/db?${q}`)).toMatchObject({
+        PGSSLMODE: 'verify-full',
+        PGSSLROOTCERT: 'system',
+      });
+    }
     expect(
-      pgEnvFromUrl('postgres://h/db?ssl=true&sslmode=verify-full')['PGSSLMODE'],
-    ).toBe('verify-full');
-    expect(pgEnvFromUrl('postgres://h/db')['PGSSLMODE']).toBeUndefined();
-    expect(() => pgEnvFromUrl('postgres://h/db?sslmode=bogus')).toThrow(
+      mode('postgres://h/db?sslmode=require&sslrootcert=/ca.pem'),
+    ).toMatchObject({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: '/ca.pem' });
+    expect(mode('postgres://h/db?sslmode=no-verify')['PGSSLMODE']).toBe(
+      'require',
+    );
+    expect(mode('postgres://h/db?sslmode=disable')['PGSSLMODE']).toBe(
+      'disable',
+    );
+    expect(mode('postgres://h/db?sslmode=require&uselibpqcompat=true')).toEqual(
+      expect.objectContaining({ PGSSLMODE: 'require' }),
+    );
+    expect(mode('postgres://h/db')['PGSSLMODE']).toBeUndefined();
+    expect(() => mode('postgres://h/db?sslmode=bogus')).toThrow(
       'unsupported sslmode',
     );
+  });
+
+  it('applies the same mapping to inherited PGSSLMODE; the URL wins', () => {
+    expect(
+      pgEnvFromUrl('postgres://h/db', { PGSSLMODE: 'prefer' }),
+    ).toMatchObject({ PGSSLMODE: 'verify-full', PGSSLROOTCERT: 'system' });
+    expect(
+      pgEnvFromUrl('postgres://h/db', {
+        PGSSLMODE: 'require',
+        PGSSLROOTCERT: '/certs/ca.pem',
+      }),
+    ).toMatchObject({
+      PGSSLMODE: 'verify-full',
+      PGSSLROOTCERT: '/certs/ca.pem',
+    });
+    expect(
+      pgEnvFromUrl('postgres://h/db', { PGSSLMODE: 'no-verify' })['PGSSLMODE'],
+    ).toBe('require');
+    expect(
+      pgEnvFromUrl('postgres://h/db?sslmode=disable', { PGSSLMODE: 'require' })[
+        'PGSSLMODE'
+      ],
+    ).toBe('disable');
   });
 
   it('never echoes the URL (it may hold a password) when it is invalid', () => {

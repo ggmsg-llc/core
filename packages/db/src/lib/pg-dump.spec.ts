@@ -69,20 +69,23 @@ describe('PgDumpBackup', () => {
     process.env['DATABASE_URL'] = 'postgres://x:other-secret@elsewhere/db';
     process.env['PGHOST'] = 'elsewhere';
     process.env['PGPASSFILE'] = '/tmp/pgpass';
-    process.env['PGSSLMODE'] = 'verify-full';
+    process.env['PGSSLMODE'] = 'require';
+    process.env['PGSSLCERT'] = '/certs/client.pem';
     process.env['PGSSLROOTCERT'] = '/certs/ca.pem';
     const { env } = await dumpOf('postgres://u:p@db/vectora');
     expect(env['DATABASE_URL']).toBeUndefined();
     expect(env['PGPASSFILE']).toBeUndefined();
     expect(env['PGHOST']).toBe('db');
     expect(env['PGSSLMODE']).toBe('verify-full');
+    expect(env['PGSSLCERT']).toBe('/certs/client.pem');
     expect(env['PGSSLROOTCERT']).toBe('/certs/ca.pem');
   });
 
   it('the URL TLS mode wins over the inherited one', async () => {
     process.env['PGSSLMODE'] = 'disable';
     const { env } = await dumpOf('postgres://u:p@db/vectora?ssl=true');
-    expect(env['PGSSLMODE']).toBe('require');
+    expect(env['PGSSLMODE']).toBe('verify-full');
+    expect(env['PGSSLROOTCERT']).toBe('system');
   });
 
   it('does not prune while creating: only prune() removes old dumps', async () => {

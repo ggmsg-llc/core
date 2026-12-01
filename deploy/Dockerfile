@@ -43,8 +43,9 @@ FROM ${NODE_IMAGE} AS runtime
 ARG PNPM_VERSION
 ARG PG_MAJOR
 # libpq's own dependencies (Kerberos, LDAP) from Debian; zlib, lz4, zstd and OpenSSL are in the base.
+# ca-certificates: pg_dump verifies TLS against the system CAs (sslrootcert=system), like node-pg.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libgssapi-krb5-2 libldap-2.5-0 \
+ && apt-get install -y --no-install-recommends ca-certificates libgssapi-krb5-2 libldap-2.5-0 \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=pgclient /out/bin/ /usr/local/bin/
 COPY --from=pgclient /out/lib/ /usr/local/lib/

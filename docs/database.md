@@ -59,6 +59,8 @@ docker compose run --rm vectora node migrate.js --status   # show where the sche
 
 The migration lock is a session lock: point `DATABASE_URL` at Postgres directly, not through PgBouncer in transaction pooling mode.
 
+`pg_dump` connects with the same TLS strictness as the app: `sslmode=prefer|require|verify-ca` and `ssl=true` (which node-pg verifies fully) become `verify-full` against the system CAs, or against `sslrootcert` when given. A database with a self-signed certificate needs `sslrootcert=<file>` in `DATABASE_URL`, or `sslmode=no-verify` to encrypt without verification.
+
 ## Settings
 
 | Variable | Default | Meaning |
