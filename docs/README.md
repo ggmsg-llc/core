@@ -16,6 +16,7 @@
 ## Operations
 
 - [Database migrations and upgrades](database.md) — automatic migrations on start, pre-upgrade backups, downgrade errors, restore.
+- [Dependency licenses](licenses.md) — the license policy CI enforces, and what to do when it fails.
 
 ## Agents
 
