@@ -1,8 +1,35 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { ApiTokenScope } from '@vectora-os/contracts';
 import type { ApiTokenRecord } from './api-token.js';
 
 export const API_TOKEN_STORE = Symbol('ApiTokenStore');
+
+const isString = (value: unknown): value is string => typeof value === 'string';
+const isDate = (value: unknown): boolean =>
+  isString(value) && !Number.isNaN(Date.parse(value));
+
+/** Shape and value check of a stored record; a token with a broken record must not authenticate. */
+export function isApiTokenRecord(value: unknown): value is ApiTokenRecord {
+  if (typeof value !== 'object' || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    isString(r['id']) &&
+    /^[0-9a-f]{16}$/.test(r['id']) &&
+    isString(r['name']) &&
+    isString(r['secretHash']) &&
+    /^[0-9a-f]{64}$/.test(r['secretHash']) &&
+    Array.isArray(r['scopes']) &&
+    r['scopes'].length > 0 &&
+    r['scopes'].every((scope) => ApiTokenScope.safeParse(scope).success) &&
+    Array.isArray(r['projectIds']) &&
+    r['projectIds'].length > 0 &&
+    r['projectIds'].every(isString) &&
+    isDate(r['createdAt']) &&
+    (r['expiresAt'] === null || isDate(r['expiresAt'])) &&
+    (r['revokedAt'] === null || isDate(r['revokedAt']))
+  );
+}
 
 /**
  * Storage port for API tokens. The spike keeps tokens in a file until the database lands;
@@ -45,7 +72,8 @@ export class FileApiTokenStore implements ApiTokenStore {
   async list(): Promise<ApiTokenRecord[]> {
     try {
       const parsed: unknown = JSON.parse(await readFile(this.filePath, 'utf8'));
-      return Array.isArray(parsed) ? (parsed as ApiTokenRecord[]) : [];
+      // A hand-edited or corrupted record is skipped (its token stops working) instead of being trusted.
+      return Array.isArray(parsed) ? parsed.filter(isApiTokenRecord) : [];
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;

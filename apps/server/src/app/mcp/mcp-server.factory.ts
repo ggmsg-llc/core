@@ -38,10 +38,16 @@ export class McpServerFactory {
           annotations: { readOnlyHint: true, openWorldHint: false },
         },
         async ({ projectId }) => {
-          const project = canReadProject(principal, projectId)
+          const allowed = canReadProject(principal, projectId);
+          const project = allowed
             ? await this.projects.get(projectId)
             : undefined;
-          this.audit(principal, PROJECT_GET_TOOL, project ? 'ok' : 'not_found');
+          // The log tells "denied" from "not_found"; the client gets the same answer for both.
+          this.audit(
+            principal,
+            PROJECT_GET_TOOL,
+            !allowed ? 'denied' : project ? 'ok' : 'not_found',
+          );
           if (!project) {
             // Same answer for "missing" and "not allowed": the token must not learn which projects exist.
             return {

@@ -47,4 +47,8 @@ bearer_token_env_var = "VECTORA_TOKEN"
 
 Requests with a foreign `Host` or `Origin` get `403`; without a valid, unexpired, unrevoked token — `401` with `WWW-Authenticate: Bearer`. A token restricted to other projects gets the same "not found" as for a missing project. Logs record the token id, tool and outcome — never the token, arguments or results.
 
+Run the image through `deploy/docker-compose.yml`: the container listens on `0.0.0.0`, and only compose limits the published port to `127.0.0.1`. A plain `docker run -p 8080:8080` exposes `/mcp` on every interface of the host; use `-p 127.0.0.1:8080:8080`.
+
+Known spike limitations: the token file has no lock, so a `revoke` racing a `create` can be lost (re-run `list` to confirm); `--ttl-days 0` issues a token that never expires. Both go away with the database-backed store.
+
 The endpoint is stateless: `POST` only; `GET` and `DELETE` return `405`.
