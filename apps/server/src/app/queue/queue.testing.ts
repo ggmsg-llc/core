@@ -4,8 +4,16 @@ import {
 } from '@testcontainers/postgresql';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import type { PgBoss } from 'pg-boss';
 import type { Role } from './queue.config.js';
 import { QueueService, type QueueServiceOptions } from './queue.service.js';
+
+/** Test-only view of the raw pg-boss client; production code never gets it. */
+export class TestQueueService extends QueueService {
+  get pgBoss(): PgBoss {
+    return this.boss;
+  }
+}
 
 /** The image from deploy/docker-compose.yml: tests run on the Postgres that ships. */
 export const POSTGRES_IMAGE = 'pgvector/pgvector:0.8.7-pg19-bookworm';
@@ -15,6 +23,11 @@ export class QueueTestbed {
   private container?: StartedPostgreSqlContainer;
   private readonly services: QueueService[] = [];
   pool!: pg.Pool;
+
+  get databaseUrl(): string {
+    if (!this.container) throw new Error('QueueTestbed.start() first');
+    return this.container.getConnectionUri();
+  }
 
   async start(): Promise<void> {
     this.container = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
@@ -26,10 +39,9 @@ export class QueueTestbed {
   async queue(
     role: Role = 'all',
     options: QueueServiceOptions = {},
-  ): Promise<QueueService> {
-    if (!this.container) throw new Error('QueueTestbed.start() first');
-    const service = new QueueService(
-      { role, databaseUrl: this.container.getConnectionUri() },
+  ): Promise<TestQueueService> {
+    const service = new TestQueueService(
+      { role, databaseUrl: this.databaseUrl },
       { stopTimeoutMs: 2_000, ...options },
     );
     await service.onModuleInit();

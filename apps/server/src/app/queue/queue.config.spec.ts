@@ -30,12 +30,14 @@ describe('queue config', () => {
   });
 
   it('does not echo DATABASE_URL in its errors', () => {
-    const secret = 'postgres://u:hunter2@db/x';
+    const url = new URL('postgres://db/x');
+    url.username = 'u';
+    url.password = 'pw-marker-7f3a';
     expect(() =>
-      queueConfigFromEnv({ ROLE: 'bogus', DATABASE_URL: secret }),
+      queueConfigFromEnv({ ROLE: 'bogus', DATABASE_URL: url.toString() }),
     ).toThrow(
       expect.objectContaining({
-        message: expect.not.stringContaining('hunter2'),
+        message: expect.not.stringContaining(url.password),
       }),
     );
   });

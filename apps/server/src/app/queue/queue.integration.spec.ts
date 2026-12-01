@@ -1,5 +1,10 @@
+import { Inject, Injectable, Module } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import type { Job, WorkOptions } from 'pg-boss';
 import type { PoolClient } from 'pg';
+import { createWorkerContext } from '../bootstrap.js';
+import { QueueModule } from './queue.module.js';
+import { QueueService } from './queue.service.js';
 import { QueueTestbed, queueName, sleep, waitFor } from './queue.testing.js';
 
 /**
@@ -38,6 +43,37 @@ describe('pg-boss on Postgres 19', () => {
   it('a second process starts on a migrated schema without errors', async () => {
     await sharedQueue();
     await expect(bed.queue('api')).resolves.toBeDefined();
+  });
+});
+
+describe('define()', () => {
+  it('is safe to repeat on every start, with or without options', async () => {
+    const queue = await sharedQueue();
+    const name = queueName('define');
+    await queue.define(name);
+    await expect(queue.define(name)).resolves.toBeUndefined();
+    await expect(
+      queue.define(name, {
+        retryLimit: 5,
+        policy: 'singleton',
+        partition: true,
+        retryDelayMax: 60,
+      }),
+    ).resolves.toBeUndefined();
+
+    const stored = await queue.pgBoss.getQueue(name);
+    expect(stored?.retryLimit).toBe(5);
+    // Settings fixed at creation stay as created.
+    expect(stored?.policy).toBe('standard');
+    expect(stored?.partition).toBe(false);
+  });
+
+  it('API and worker defining the same queue at once both succeed', async () => {
+    const [api, worker] = [await bed.queue('api'), await bed.queue('worker')];
+    const name = queueName('define-race');
+    await expect(
+      Promise.all([api.define(name), worker.define(name)]),
+    ).resolves.toHaveLength(2);
   });
 });
 
@@ -103,9 +139,10 @@ describe('retries', () => {
 
     const [first = 0, second = 0, third = 0] = startedAt;
     expect(startedAt).toHaveLength(3);
-    // Backoff with jitter: the gaps are at least retryDelay and the second one is not shorter.
+    // pg-boss backoff with retryDelay 1: the 1st gap is 1–2 s, the 2nd is 2–4 s. A 2nd gap of
+    // at least ~2 s is above the fixed 1 s delay, so it proves the delay grows.
     expect(second - first).toBeGreaterThanOrEqual(900);
-    expect(third - second).toBeGreaterThanOrEqual(second - first - 500);
+    expect(third - second).toBeGreaterThanOrEqual(1_900);
   }, 40_000);
 });
 
@@ -160,13 +197,11 @@ describe('concurrency', () => {
     await a.define(name);
     const seen = new Map<string, number>();
     const byWorker = { a: 0, b: 0 };
-    const handler =
-      (who: 'a' | 'b') =>
-      async ([job]: Job<object>[]) => {
-        seen.set(job!.id, (seen.get(job!.id) ?? 0) + 1);
-        byWorker[who] += 1;
-        await sleep(5);
-      };
+    const handler = (who: 'a' | 'b') => async (jobs: Job<object>[]) => {
+      for (const job of jobs) seen.set(job.id, (seen.get(job.id) ?? 0) + 1);
+      byWorker[who] += jobs.length;
+      await sleep(5);
+    };
     await a.work(name, { ...FAST, localConcurrency: 5 }, handler('a'));
     await b.work(name, { ...FAST, localConcurrency: 5 }, handler('b'));
 
@@ -227,11 +262,11 @@ describe('outbox and job in one transaction', () => {
               (SELECT count(*) FROM pgboss.job WHERE name = $2 AND data->>'issueId' = $1::text) AS jobs`,
       [issueId, name],
     );
-    const row = rows[0]!;
+    const [row] = rows;
     return {
-      issues: Number(row.issues),
-      events: Number(row.events),
-      jobs: Number(row.jobs),
+      issues: Number(row?.issues),
+      events: Number(row?.events),
+      jobs: Number(row?.jobs),
     };
   }
 
@@ -286,8 +321,8 @@ describe('outbox and job in one transaction', () => {
     const name = queueName('outbox');
     await queue.define(name);
     const handled: string[] = [];
-    await queue.work<{ issueId: string }>(name, FAST, async ([job]) => {
-      handled.push(job!.data.issueId);
+    await queue.work<{ issueId: string }>(name, FAST, async (jobs) => {
+      handled.push(...jobs.map((job) => job.data.issueId));
     });
     const issueId = crypto.randomUUID();
     const client = await bed.pool.connect();
@@ -326,4 +361,53 @@ describe('ROLE', () => {
     await worker.work(name, FAST, async () => undefined);
     await waitFor(async () => (await jobState(name, id)) === 'completed');
   }, 30_000);
+});
+
+describe('Nest wiring', () => {
+  /** Open connections of one pg-boss process, by its `application_name`. */
+  async function connections(role: string): Promise<number> {
+    const { rows } = await bed.pool.query<{ n: string }>(
+      'SELECT count(*) AS n FROM pg_stat_activity WHERE application_name = $1',
+      [`vectora-${role}`],
+    );
+    return Number(rows[0]?.n);
+  }
+
+  @Injectable()
+  class IndexingJobs {
+    constructor(@Inject(QueueService) readonly queue: QueueService) {}
+  }
+
+  /** A feature module that injects QueueService without importing QueueModule. */
+  @Module({ providers: [IndexingJobs] })
+  class FeatureModule {}
+
+  it('ROLE=worker: an application context without HTTP that starts and stops the queue', async () => {
+    // Other tests keep their own `vectora-worker` connections open; count only this context's.
+    const before = await connections('worker');
+    const context = await createWorkerContext({
+      module: class WorkerRoot {},
+      imports: [
+        QueueModule.forRoot({ role: 'worker', databaseUrl: bed.databaseUrl }),
+        FeatureModule,
+      ],
+    });
+
+    expect('getHttpServer' in context).toBe(false);
+    const { queue } = context.get(IndexingJobs);
+    expect(queue.role).toBe('worker');
+    expect(await connections('worker')).toBeGreaterThan(before);
+
+    await context.close(); // what SIGTERM triggers through enableShutdownHooks()
+    await waitFor(async () => (await connections('worker')) === before, 10_000);
+  }, 30_000);
+
+  it('without DATABASE_URL the module registers no queue and the app still boots', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [QueueModule.forRoot(null)],
+    }).compile();
+
+    expect(() => moduleRef.get(QueueService, { strict: false })).toThrow();
+    await moduleRef.close();
+  });
 });

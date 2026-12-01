@@ -1,15 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module.js';
+import { createWorkerContext } from './app/bootstrap.js';
 import { configureApp, listenHost } from './app/configure-app.js';
 import { parseRole } from './app/queue/queue.config.js';
 
 const role = parseRole(process.env['ROLE']);
 
 if (role === 'worker') {
-  // Spec §4: a worker-only process runs job handlers and serves no HTTP.
-  const context = await NestFactory.createApplicationContext(AppModule);
-  context.enableShutdownHooks();
+  await createWorkerContext(AppModule);
   Logger.log('Worker is running (ROLE=worker)');
 } else {
   const app = await NestFactory.create(AppModule);

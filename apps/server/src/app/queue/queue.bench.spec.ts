@@ -1,7 +1,12 @@
 import { cpus, totalmem, type as osType } from 'node:os';
 import type { WorkOptions } from 'pg-boss';
-import type { QueueService } from './queue.service.js';
-import { QueueTestbed, queueName, sleep, waitFor } from './queue.testing.js';
+import {
+  QueueTestbed,
+  queueName,
+  sleep,
+  type TestQueueService,
+  waitFor,
+} from './queue.testing.js';
 
 /**
  * Spike VX-3 measurements. Off by default (not part of CI):
@@ -25,7 +30,7 @@ const percentile = (values: number[], p: number) => {
 
 /** Jobs per second over a backlog of JOBS: until drained, or over a 15 s window if slower. */
 async function drain(
-  queue: QueueService,
+  queue: TestQueueService,
   options: WorkOptions,
 ): Promise<number> {
   const name = queueName('drain');
@@ -52,7 +57,7 @@ async function drain(
 
 /** Enqueue → handler start for isolated jobs: each is sent once the worker is idle again. */
 async function latency(
-  queue: QueueService,
+  queue: TestQueueService,
   options: WorkOptions,
   notify: boolean,
 ): Promise<string> {
