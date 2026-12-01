@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { HealthController } from './health/health.controller.js';
 import { McpModule } from './mcp/mcp.module.js';
+import { queueConfigFromEnv } from './queue/queue.config.js';
+import { QueueModule } from './queue/queue.module.js';
 
 @Module({
-  imports: [McpModule],
+  imports: [McpModule, QueueModule.forRoot(queueConfigFromEnv())],
   controllers: [HealthController],
 })
 export class AppModule {}

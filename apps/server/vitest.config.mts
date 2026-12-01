@@ -8,6 +8,9 @@ export default defineConfig(() => ({
     watch: false,
     globals: true,
     environment: 'node',
+    // Tests set up their own queue/database; a developer's shell must not leak in
+    // (AppModule reads ROLE and DATABASE_URL when it is imported).
+    env: { ROLE: '', DATABASE_URL: '' },
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     passWithNoTests: true,
     reporters: ['default'],
