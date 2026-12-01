@@ -1,0 +1,31 @@
+# Human owners of sensitive paths. A pull request touching any of them needs the owner's review
+# (AGENTS.md "How work is done"; integrations/github.md). Later rules override earlier ones.
+
+# Database schema and migrations
+/packages/db/                @iamvasiliev143
+
+# Authorization policies, tokens
+/packages/authz/             @iamvasiliev143
+
+# Public contracts: REST DTOs, MCP tool schemas, OpenAPI
+/packages/contracts/         @iamvasiliev143
+
+# Dependencies
+package.json                 @iamvasiliev143
+/pnpm-lock.yaml              @iamvasiliev143
+/pnpm-workspace.yaml         @iamvasiliev143
+
+# Architecture decisions
+/docs/adr/                   @iamvasiliev143
+
+# CI, branch protection inputs and this file
+/.github/                    @iamvasiliev143
+
+# AI Engineering OS: agents, policies, quality gates, MCP and agent runtime settings
+/.agents/                    @iamvasiliev143
+/policies/                   @iamvasiliev143
+/scripts/gates.mjs           @iamvasiliev143
+/.mcp.json                   @iamvasiliev143
+/.codex/                     @iamvasiliev143
+/.claude/settings.json       @iamvasiliev143
+/AGENTS.md                   @iamvasiliev143
