@@ -7,7 +7,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    image: vectora:local
+    # VECTORA_IMAGE: run a prebuilt image instead (the CI upgrade test starts the previous one first).
+    image: ${VECTORA_IMAGE:-vectora:local}
     restart: unless-stopped
     depends_on:
       postgres:

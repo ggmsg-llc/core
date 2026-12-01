@@ -13,6 +13,10 @@
 - [RFCs](rfc/README.md) — open questions before decisions.
 - [Glossary](glossary.md) — project terms.
 
+## Operations
+
+- [Database migrations and upgrades](database.md) — automatic migrations on start, pre-upgrade backups, downgrade errors, restore.
+
 ## Agents
 
 - [Connecting agents over MCP](mcp.md) — tokens, Claude Code and Codex setup, security defaults.

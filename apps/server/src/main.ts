@@ -1,11 +1,27 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module.js';
+import { MigrationError } from '@vectora-os/db';
 import { createWorkerContext } from './app/bootstrap.js';
+import {
+  migrationConfigFromEnv,
+  prepareDatabase,
+} from './app/database/migrations.js';
 import { configureApp, listenHost } from './app/configure-app.js';
 import { parseRole } from './app/queue/queue.config.js';
 
 const role = parseRole(process.env['ROLE']);
+
+// Schema first (spec §8): pg-boss and the modules start only on a database at this build's version.
+try {
+  await prepareDatabase(role, migrationConfigFromEnv());
+} catch (error) {
+  if (error instanceof MigrationError) {
+    Logger.error(error.message, 'Migrations');
+    process.exit(error.exitCode);
+  }
+  throw error;
+}
 
 if (role === 'worker') {
   await createWorkerContext(AppModule);

@@ -1,0 +1,76 @@
+# Database migrations and upgrades
+
+How Vectora OS changes its Postgres schema on start and how to upgrade safely. Decisions: VX-ADR-24 (Drizzle), VX-ADR-25 (migrations at startup), VX-ADR-26 (pg-boss schema); spec v0.4 §8.
+
+## Upgrading
+
+```bash
+cd deploy
+docker compose pull      # or: docker compose build
+docker compose up -d
+```
+
+On start, before the API and the job queue come up, the `vectora` container:
+
+1. takes a Postgres advisory lock, so only one process migrates at a time; others wait (up to `VECTORA_MIGRATE_LOCK_TIMEOUT`);
+2. checks where the schema stands. A database **newer** than the image (downgrade) or an applied migration that was **edited** stops the process with exit code 3 and a message saying what to do. Nothing is changed;
+3. if there is something to migrate and the database is not empty, writes a backup: `pg_dump` (custom format, zstd) into `/data/backups/pre-migrate-<from>-to-<to>-<UTC time>.dump` in the `vectora-data` volume, mode `0600`. After a successful upgrade the last 3 such backups are kept; while an upgrade keeps failing, none is deleted;
+4. applies the SQL migrations in one transaction (a failure rolls them back; the backup stays), then the job queue schema (`pgboss`).
+
+A fresh install (no Vectora schema and no tables of any kind) has nothing to back up and skips step 3. The upgrade waits for the backup: on an 800 MB database it took about 10 s (see VX-ADR-25 for measurements), and the container reports healthy only afterwards.
+
+## When the upgrade stops
+
+| Message | What to do |
+| --- | --- |
+| `Not enough free space for the pre-migration backup` | Free the space it names (old dumps live in `/data/backups`) and start again. Or, knowingly, set `VECTORA_MIGRATE_BACKUP=off`. |
+| `pg_dump failed …` | Read the pg_dump error; nothing was migrated. |
+| `The database schema is newer than this Vectora build` | You started an older image on a newer database. Downgrading is not supported: start the newer image again, or restore the pre-upgrade backup (below). |
+| `Migration … was changed after it had been applied` | The image does not match the database's history. Use the image the database was migrated by. |
+| `Another Vectora process has been migrating …` | Another container holds the lock. Check its logs; the lock is released when its connection closes. |
+
+## Restoring a pre-upgrade backup
+
+Restore into an **empty** database with the previous image's version, then start that image:
+
+```bash
+docker compose stop vectora
+docker compose cp vectora:/data/backups/pre-migrate-….dump ./pre-upgrade.dump   # or read it from the volume
+docker compose exec -T postgres dropdb -U vectora vectora
+docker compose exec -T postgres createdb -U vectora vectora
+docker compose exec -T postgres pg_restore -U vectora -d vectora --no-owner < ./pre-upgrade.dump
+```
+
+The dump holds every row of the instance, including token hashes. Keep copies of it as carefully as the database volume.
+
+## Running migrations by hand
+
+```bash
+docker compose run --rm vectora node migrate.js            # migrate now: same lock, checks and backup
+docker compose run --rm vectora node migrate.js --status   # show where the schema stands
+```
+
+## Processes and database rights
+
+| `ROLE` | On start |
+| --- | --- |
+| `all` (default), `worker` | migrate under the lock |
+| `api` | never migrates: waits until the schema matches the image (`VECTORA_MIGRATE_WAIT`), then starts. Needs no DDL: `USAGE` on the `drizzle` and `pgboss` schemas, `SELECT` on their version tables and DML on the data. |
+
+The migration lock is a session lock: point `DATABASE_URL` at Postgres directly, not through PgBouncer in transaction pooling mode.
+
+`pg_dump` connects with the same TLS strictness as the app: `sslmode=prefer|require|verify-ca` and `ssl=true` (which node-pg verifies fully) become `verify-full` against the system CAs, or against `sslrootcert` when given. A database with a self-signed certificate needs `sslrootcert=<file>` in `DATABASE_URL`, or `sslmode=no-verify` to encrypt without verification.
+
+## Settings
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `VECTORA_MIGRATE_BACKUP` | `on` | `off` migrates without the pre-migration backup (a warning is logged) |
+| `VECTORA_MIGRATE_LOCK_TIMEOUT` | `600` | seconds to wait for another process holding the migration lock |
+| `VECTORA_MIGRATE_WAIT` | `300` | seconds `ROLE=api` waits for a worker to migrate |
+| `VECTORA_DATA_DIR` | `/data` in the image | backups go to `$VECTORA_DATA_DIR/backups` |
+
+## For developers
+
+- Schema: `packages/db/src/schema`; generate a migration with `pnpm nx run db:generate` and review the SQL in `packages/db/drizzle`. Never edit a migration that has been merged: add a new one.
+- Every migration must work as an upgrade from the previous release (N-1 → N); CI starts the image of the base branch, then the PR image, on the same volume.

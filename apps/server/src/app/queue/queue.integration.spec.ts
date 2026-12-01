@@ -1,8 +1,9 @@
 import { Inject, Injectable, Logger, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Job, WorkOptions } from 'pg-boss';
-import type { PoolClient } from 'pg';
+import pg, { type PoolClient } from 'pg';
 import { createWorkerContext } from '../bootstrap.js';
+import { pgBossStep } from './queue.migrations.js';
 import { QueueModule } from './queue.module.js';
 import { QueueService } from './queue.service.js';
 import { QueueTestbed, queueName, sleep, waitFor } from './queue.testing.js';
@@ -30,7 +31,7 @@ function sharedQueue() {
 }
 
 describe('pg-boss on Postgres 19', () => {
-  it('starts and creates its schema on the shipped image', async () => {
+  it('starts on the shipped image, on the schema made by the migration step', async () => {
     await sharedQueue();
     const { rows } = await bed.pool.query<{ version: string; schema: string }>(
       `SELECT current_setting('server_version_num') AS version,
@@ -403,6 +404,14 @@ describe('Nest wiring', () => {
     const url = new URL(bed.databaseUrl);
     url.pathname = `/${DATABASE}`;
     databaseUrl = url.toString();
+    // As in production, the schema exists before the queue starts (VX-ADR-26).
+    const client = new pg.Client({ connectionString: databaseUrl });
+    await client.connect();
+    try {
+      await pgBossStep().apply(client);
+    } finally {
+      await client.end();
+    }
   });
 
   async function connections(): Promise<number> {

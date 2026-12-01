@@ -92,6 +92,15 @@
         "options": {
           "command": "node apps/server/dist/tokens.js"
         }
+      },
+      "migrate": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "build"
+        ],
+        "options": {
+          "command": "node apps/server/dist/migrate.js"
+        }
       }
     },
     "tags": [
@@ -106,6 +115,7 @@
     "@nestjs/core": "^12.0.0",
     "@nestjs/platform-express": "^12.0.0",
     "@vectora-os/contracts": "workspace:*",
+    "@vectora-os/db": "workspace:*",
     "pg": "8.23.1",
     "pg-boss": "12.40.0",
     "reflect-metadata": "^0.2.0",
