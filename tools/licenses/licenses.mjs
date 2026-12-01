@@ -60,14 +60,41 @@ export function parseSpdx(expression) {
 export function isAllowed(expression, allowed) {
   const tree = parseSpdx(expression);
   if (!tree) return false;
-  const set = new Set(allowed);
+  // SPDX ids are case-insensitive ("mit" is MIT).
+  const set = new Set(allowed.map((id) => id.toUpperCase()));
   const ok = (node) =>
     node.id !== undefined
-      ? set.has(node.id)
+      ? set.has(node.id.toUpperCase())
       : node.or
         ? node.or.some(ok)
         : node.and.every(ok);
   return ok(tree);
+}
+
+/**
+ * The `pnpm licenses list` calls the check needs. `-r`: every workspace importer, not only the
+ * root package.json. `--filter name...`: the package and the workspace packages it depends on.
+ */
+export function licenseQueries(workspace) {
+  const base = ['licenses', 'list', '--json'];
+  return {
+    all: [...base, '-r'],
+    prod: [...base, '--prod', '-r'],
+    apache: Object.fromEntries(
+      workspace
+        .filter((w) => w.license === 'Apache-2.0')
+        .map((w) => [w.name, [...base, '--prod', '--filter', `${w.name}...`]]),
+    ),
+  };
+}
+
+/** Workspace packages a manifest depends on in production (incl. peer and optional). */
+export function workspaceDependencies(manifest, workspaceNames) {
+  return Object.keys({
+    ...manifest.dependencies,
+    ...manifest.peerDependencies,
+    ...manifest.optionalDependencies,
+  }).filter((d) => workspaceNames.has(d));
 }
 
 /** Flattens `pnpm licenses list --json` into one entry per name@version. */

@@ -5,7 +5,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkLicenses, flattenPnpmLicenses } from './licenses.mjs';
+import {
+  checkLicenses,
+  flattenPnpmLicenses,
+  licenseQueries,
+  workspaceDependencies,
+} from './licenses.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -20,49 +25,53 @@ function pnpm(args) {
     : /\.[cm]?js$/.test(execPath)
       ? [process.execPath, [execPath]]
       : [execPath, []];
-  const out = execFileSync(command, [...prefix, ...args], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  return JSON.parse(out || '{}');
+  try {
+    const out = execFileSync(command, [...prefix, ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return flattenPnpmLicenses(JSON.parse(out || '{}'));
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      console.error(
+        'cannot start pnpm: run the check as `pnpm licenses:check`',
+      );
+      process.exit(1);
+    }
+    throw error;
+  }
 }
 
-const list = (extra = []) =>
-  flattenPnpmLicenses(pnpm(['licenses', 'list', '--json', ...extra]));
-
-/** Workspace packages (pnpm-workspace.yaml: apps/*, packages/*) with their production workspace deps. */
+/** Workspace packages (the globs in pnpm-workspace.yaml: apps/*, packages/*). */
 function readWorkspace() {
-  const packages = [];
+  const manifests = [];
   for (const dir of ['apps', 'packages']) {
     const base = join(root, dir);
     if (!existsSync(base)) continue;
     for (const name of readdirSync(base)) {
       const file = join(base, name, 'package.json');
-      if (existsSync(file))
-        packages.push(JSON.parse(readFileSync(file, 'utf8')));
+      if (existsSync(file)) {
+        manifests.push(JSON.parse(readFileSync(file, 'utf8')));
+      }
     }
   }
-  const names = new Set(packages.map((p) => p.name));
-  return packages.map((p) => ({
-    name: p.name,
-    license: p.license,
-    dependencies: Object.keys({
-      ...p.dependencies,
-      ...p.peerDependencies,
-    }).filter((d) => names.has(d)),
+  const names = new Set(manifests.map((m) => m.name));
+  return manifests.map((m) => ({
+    name: m.name,
+    license: m.license,
+    dependencies: workspaceDependencies(m, names),
   }));
 }
 
 const workspace = readWorkspace();
-const apache = {};
-for (const w of workspace) {
-  if (w.license === 'Apache-2.0')
-    apache[w.name] = list(['--prod', '--filter', w.name]);
-}
+const queries = licenseQueries(workspace);
+const apache = Object.fromEntries(
+  Object.entries(queries.apache).map(([name, args]) => [name, pnpm(args)]),
+);
 
 const { violations, unusedExceptions } = checkLicenses(
-  { all: list(), prod: list(['--prod']), apache, workspace },
+  { all: pnpm(queries.all), prod: pnpm(queries.prod), apache, workspace },
   policy,
 );
 

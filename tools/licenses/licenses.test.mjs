@@ -5,7 +5,9 @@ import {
   checkLicenses,
   flattenPnpmLicenses,
   isAllowed,
+  licenseQueries,
   parseSpdx,
+  workspaceDependencies,
 } from './licenses.mjs';
 
 const policy = JSON.parse(
@@ -138,4 +140,63 @@ test('Apache-2.0 workspace packages: permissive tree only, no AGPL workspace cod
     apache: { '@v/contracts': [pkg('lib', 'LGPL-3.0-only')] },
   });
   assert.equal(thirdParty.violations[0].scope, 'apache:@v/contracts');
+});
+
+test('queries every workspace importer, and Apache packages with their workspace dependencies', () => {
+  const q = licenseQueries([
+    { name: '@v/contracts', license: 'Apache-2.0', dependencies: [] },
+    { name: '@v/server', dependencies: [] },
+  ]);
+  assert.deepEqual(q.all, ['licenses', 'list', '--json', '-r']);
+  assert.deepEqual(q.prod, ['licenses', 'list', '--json', '--prod', '-r']);
+  assert.deepEqual(q.apache, {
+    '@v/contracts': [
+      'licenses',
+      'list',
+      '--json',
+      '--prod',
+      '--filter',
+      '@v/contracts...',
+    ],
+  });
+});
+
+test('workspace dependencies include peer and optional ones, not dev ones', () => {
+  const names = new Set(['@v/a', '@v/b', '@v/c', '@v/d']);
+  assert.deepEqual(
+    workspaceDependencies(
+      {
+        dependencies: { '@v/a': 'workspace:*', zod: '^4' },
+        peerDependencies: { '@v/b': '*' },
+        optionalDependencies: { '@v/c': 'workspace:*' },
+        devDependencies: { '@v/d': 'workspace:*' },
+      },
+      names,
+    ),
+    ['@v/a', '@v/b', '@v/c'],
+  );
+});
+
+test('SPDX ids match case-insensitively', () => {
+  assert.equal(isAllowed('mit', ['MIT']), true);
+  assert.equal(isAllowed('(apache-2.0 OR gpl-3.0-only)', ['Apache-2.0']), true);
+});
+
+test('a permissive workspace package that pulls in copyleft fails the Apache scope', () => {
+  // `--filter contracts...` lists the third-party tree of contracts and of its workspace deps.
+  const { violations } = run({
+    workspace: [
+      {
+        name: '@v/contracts',
+        license: 'Apache-2.0',
+        dependencies: ['@v/sdk-core'],
+      },
+      { name: '@v/sdk-core', license: 'MIT', dependencies: [] },
+    ],
+    apache: {
+      '@v/contracts': [pkg('zod', 'MIT'), pkg('copyleft-lib', 'LGPL-3.0-only')],
+    },
+  });
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].package, 'copyleft-lib');
 });
