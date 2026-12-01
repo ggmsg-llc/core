@@ -14,10 +14,10 @@ On start, before the API and the job queue come up, the `vectora` container:
 
 1. takes a Postgres advisory lock, so only one process migrates at a time; others wait (up to `VECTORA_MIGRATE_LOCK_TIMEOUT`);
 2. checks where the schema stands. A database **newer** than the image (downgrade) or an applied migration that was **edited** stops the process with exit code 3 and a message saying what to do. Nothing is changed;
-3. if there is something to migrate and the database is not empty, writes a backup: `pg_dump` (custom format, zstd) into `/data/backups/pre-migrate-<from>-to-<to>-<UTC time>.dump` in the `vectora-data` volume, mode `0600`. The last 3 such backups are kept;
+3. if there is something to migrate and the database is not empty, writes a backup: `pg_dump` (custom format, zstd) into `/data/backups/pre-migrate-<from>-to-<to>-<UTC time>.dump` in the `vectora-data` volume, mode `0600`. After a successful upgrade the last 3 such backups are kept; while an upgrade keeps failing, none is deleted;
 4. applies the SQL migrations in one transaction (a failure rolls them back; the backup stays), then the job queue schema (`pgboss`).
 
-A fresh install has nothing to back up and skips step 3. The upgrade waits for the backup: on an 800 MB database it took about 10 s (see VX-ADR-25 for measurements), and the container reports healthy only afterwards.
+A fresh install (no Vectora schema and no tables of any kind) has nothing to back up and skips step 3. The upgrade waits for the backup: on an 800 MB database it took about 10 s (see VX-ADR-25 for measurements), and the container reports healthy only afterwards.
 
 ## When the upgrade stops
 
@@ -55,7 +55,7 @@ docker compose run --rm vectora node migrate.js --status   # show where the sche
 | `ROLE` | On start |
 | --- | --- |
 | `all` (default), `worker` | migrate under the lock |
-| `api` | never migrates: waits until the schema matches the image (`VECTORA_MIGRATE_WAIT`), then starts. Needs only DML rights. |
+| `api` | never migrates: waits until the schema matches the image (`VECTORA_MIGRATE_WAIT`), then starts. Needs no DDL: `USAGE` on the `drizzle` and `pgboss` schemas, `SELECT` on their version tables and DML on the data. |
 
 The migration lock is a session lock: point `DATABASE_URL` at Postgres directly, not through PgBouncer in transaction pooling mode.
 

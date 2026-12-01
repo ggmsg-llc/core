@@ -10,7 +10,7 @@ import {
   waitForSchema,
 } from '@vectora-os/db';
 import { join } from 'node:path';
-import { dataDir } from '../mcp/mcp.config.js';
+import { dataDir } from '../data-dir.js';
 import { pgBossStep } from '../queue/queue.migrations.js';
 import type { Role } from '../queue/queue.config.js';
 

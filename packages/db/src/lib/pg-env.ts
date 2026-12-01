@@ -1,6 +1,5 @@
 /** libpq URL parameters passed on to pg_dump (the rest of the query string is ignored). */
 const SSL_PARAMS = {
-  sslmode: 'PGSSLMODE',
   sslrootcert: 'PGSSLROOTCERT',
   sslcert: 'PGSSLCERT',
   sslkey: 'PGSSLKEY',
@@ -35,5 +34,33 @@ export function pgEnvFromUrl(databaseUrl: string): Record<string, string> {
     const value = url.searchParams.get(param);
     if (value) env[name] = value;
   }
+  const sslmode = sslModeForLibpq(url.searchParams);
+  if (sslmode) env['PGSSLMODE'] = sslmode;
   return env;
 }
+
+/**
+ * TLS for pg_dump must be at least what node-pg uses for the server, or a MITM could strip TLS
+ * from the dump connection alone. node-pg also accepts `ssl=true|1` and `sslmode=no-verify`,
+ * which libpq does not know: both become `require` (encrypted). Unknown modes fail closed.
+ */
+function sslModeForLibpq(params: URLSearchParams): string | undefined {
+  const mode = params.get('sslmode');
+  if (mode) {
+    if (mode === 'no-verify') return 'require';
+    if (LIBPQ_SSLMODES.has(mode)) return mode;
+    throw new Error(`DATABASE_URL has an unsupported sslmode "${mode}"`);
+  }
+  const ssl = params.get('ssl');
+  if (ssl === 'true' || ssl === '1') return 'require';
+  return undefined;
+}
+
+const LIBPQ_SSLMODES = new Set([
+  'disable',
+  'allow',
+  'prefer',
+  'require',
+  'verify-ca',
+  'verify-full',
+]);

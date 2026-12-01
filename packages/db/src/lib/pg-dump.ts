@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import {
+  chmod,
   mkdir,
   open,
   readdir,
@@ -26,6 +27,11 @@ export interface Backup {
     client: pg.ClientBase;
     label: string;
   }): Promise<BackupResult>;
+  /**
+   * Drops old backups. The runner calls it only after every step has been applied: while an
+   * upgrade keeps failing, the backup made before it must never be pruned away.
+   */
+  prune?(): Promise<void>;
 }
 
 export interface PgDumpBackupOptions {
@@ -45,6 +51,12 @@ export const PRE_MIGRATE_PREFIX = 'pre-migrate-';
 
 const DUMP_FILE = /^pre-migrate-.+\.dump$/;
 const STDERR_LIMIT = 2_000;
+const INHERITED_TLS = new Set([
+  'PGSSLMODE',
+  'PGSSLROOTCERT',
+  'PGSSLCERT',
+  'PGSSLKEY',
+]);
 
 async function freeBytes(dir: string): Promise<number> {
   const fs = await statfs(dir);
@@ -95,6 +107,8 @@ export class PgDumpBackup implements Backup {
     const started = performance.now();
     const { dir } = this.options;
     await mkdir(dir, { recursive: true, mode: 0o700 });
+    // mkdir does not tighten a folder that already exists.
+    if (process.platform !== 'win32') await chmod(dir, 0o700);
     await this.removePartials();
 
     const { rows } = await client.query<{ version: string; size: string }>(
@@ -146,7 +160,6 @@ export class PgDumpBackup implements Backup {
       throw error;
     }
     const bytes = (await stat(file)).size;
-    await this.prune();
     const durationMs = Math.round(performance.now() - started);
     this.logger.log(
       `pre-migration backup: ${file} (${formatBytes(bytes)}, ${durationMs} ms)`,
@@ -171,10 +184,13 @@ export class PgDumpBackup implements Backup {
       command: 'pg_dump',
     };
     const env: NodeJS.ProcessEnv = { ...process.env };
-    // Only the PG* variables built here reach pg_dump: no DATABASE_URL, no stray PG* settings.
+    // The connection comes from DATABASE_URL only: no DATABASE_URL itself and no stray PG*
+    // settings reach pg_dump, except TLS settings the server process also honours (node-pg
+    // reads PGSSLMODE): those stay unless the URL sets its own.
     delete env['DATABASE_URL'];
-    for (const key of Object.keys(env))
-      if (key.startsWith('PG')) delete env[key];
+    for (const key of Object.keys(env)) {
+      if (key.startsWith('PG') && !INHERITED_TLS.has(key)) delete env[key];
+    }
     Object.assign(env, pgEnvFromUrl(this.options.databaseUrl));
 
     return new Promise((resolve, reject) => {
@@ -222,7 +238,7 @@ export class PgDumpBackup implements Backup {
     }
   }
 
-  private async prune(): Promise<void> {
+  async prune(): Promise<void> {
     const dumps = await Promise.all(
       (await readdir(this.options.dir))
         .filter((name) => DUMP_FILE.test(name))

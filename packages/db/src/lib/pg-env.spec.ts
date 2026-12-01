@@ -28,6 +28,23 @@ describe('pgEnvFromUrl', () => {
     });
   });
 
+  it('maps node-pg TLS settings to libpq so pg_dump is never less protected', () => {
+    expect(pgEnvFromUrl('postgres://h/db?ssl=true')['PGSSLMODE']).toBe(
+      'require',
+    );
+    expect(pgEnvFromUrl('postgres://h/db?ssl=1')['PGSSLMODE']).toBe('require');
+    expect(pgEnvFromUrl('postgres://h/db?sslmode=no-verify')['PGSSLMODE']).toBe(
+      'require',
+    );
+    expect(
+      pgEnvFromUrl('postgres://h/db?ssl=true&sslmode=verify-full')['PGSSLMODE'],
+    ).toBe('verify-full');
+    expect(pgEnvFromUrl('postgres://h/db')['PGSSLMODE']).toBeUndefined();
+    expect(() => pgEnvFromUrl('postgres://h/db?sslmode=bogus')).toThrow(
+      'unsupported sslmode',
+    );
+  });
+
   it('never echoes the URL (it may hold a password) when it is invalid', () => {
     expect(() => pgEnvFromUrl('not a url secret-pass')).toThrow(
       'DATABASE_URL is not a valid URL',

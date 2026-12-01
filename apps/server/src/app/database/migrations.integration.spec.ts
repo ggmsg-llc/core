@@ -11,7 +11,11 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
-import { PGBOSS_SCHEMA_VERSION } from '../queue/queue.migrations.js';
+import { getRollbackPlans } from 'pg-boss';
+import {
+  PGBOSS_SCHEMA_VERSION,
+  pgBossStep,
+} from '../queue/queue.migrations.js';
 import { QueueService } from '../queue/queue.service.js';
 import { POSTGRES_IMAGE } from '../queue/queue.testing.js';
 import {
@@ -143,5 +147,56 @@ describe('prepareDatabase (server startup)', () => {
       { stopTimeoutMs: 1_000 },
     );
     await expect(queue.onModuleInit()).rejects.toThrow(/requires migrations/);
+  });
+
+  it('upgrades an older pgboss schema, including the CONCURRENTLY index builds', async () => {
+    const config = await freshConfig();
+    await prepareDatabase('all', config, silent);
+    // Roll the queue schema back to v45 with pg-boss's own rollback plans.
+    for (let v = PGBOSS_SCHEMA_VERSION; v > 45; v--) {
+      await query(config, getRollbackPlans('pgboss', v));
+    }
+    const indexes = `SELECT indexrelid::regclass::text AS name, indisvalid AS valid
+                     FROM pg_index WHERE indexrelid::regclass::text LIKE 'pgboss.job_common_i1%'
+                     ORDER BY 1`;
+    const before = await query<{ name: string }>(config, indexes);
+
+    const client = new pg.Client({ connectionString: config.databaseUrl });
+    await client.connect();
+    try {
+      const step = pgBossStep();
+      expect(await step.status(client)).toMatchObject({
+        current: '45',
+        pending: true,
+      });
+      await step.apply(client);
+      expect(await step.status(client)).toMatchObject({
+        current: String(PGBOSS_SCHEMA_VERSION),
+        pending: false,
+      });
+    } finally {
+      await client.end();
+    }
+
+    const after = await query<{ name: string; valid: boolean }>(
+      config,
+      indexes,
+    );
+    expect(after.length).toBeGreaterThan(before.length);
+    expect(after.map((i) => i.name)).toEqual(
+      expect.arrayContaining([
+        'pgboss.job_common_i14',
+        'pgboss.job_common_i15',
+        'pgboss.job_common_i16',
+      ]),
+    );
+    expect(after.every((i) => i.valid)).toBe(true);
+
+    const queue = new QueueService(
+      { role: 'all', databaseUrl: config.databaseUrl },
+      { stopTimeoutMs: 1_000 },
+    );
+    await queue.onModuleInit();
+    await queue.onApplicationShutdown();
   });
 });

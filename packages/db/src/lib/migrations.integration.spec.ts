@@ -332,6 +332,57 @@ describe('runMigrations (PG 19, Testcontainers)', () => {
     expect(await appliedCount(url)).toBe(2);
   });
 
+  it('a failing upgrade that restarts again and again never prunes its pre-upgrade dump', async () => {
+    const url = await databaseAtV1();
+    const backupDir = await testbed.tempDir();
+    const broken = [
+      ...V1,
+      {
+        tag: '0002_broken',
+        when: 3_000,
+        sql: 'ALTER TABLE missing ADD x int;',
+      },
+    ];
+    const dir = await folder(broken);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await new Promise((r) => setTimeout(r, 1_100)); // distinct timestamps in file names
+      await expect(
+        runMigrations({
+          databaseUrl: url,
+          steps: [drizzleStep(dir)],
+          backup: testbed.backup(url, backupDir, { keep: 1 }),
+          logger: new MemoryLogger(),
+        }),
+      ).rejects.toThrow(/missing/);
+    }
+    expect(await dumps(backupDir)).toHaveLength(3);
+
+    // Once an upgrade succeeds, old dumps are pruned down to `keep`.
+    await runMigrations({
+      databaseUrl: url,
+      steps: [drizzleStep(await folder(V2))],
+      backup: testbed.backup(url, backupDir, { keep: 1 }),
+      logger: new MemoryLogger(),
+    });
+    const left = await dumps(backupDir);
+    expect(left).toHaveLength(1);
+    expect(left[0]).toContain('0002_items_note');
+  }, 30_000);
+
+  it('backs up a database with user tables even when no Vectora schema is there yet', async () => {
+    const url = await testbed.database();
+    await testbed.query(url, 'CREATE TABLE precious (id int)');
+    const backupDir = await testbed.tempDir();
+    const report = await runMigrations({
+      databaseUrl: url,
+      steps: [drizzleStep(await folder(V1))],
+      backup: testbed.backup(url, backupDir),
+      logger: new MemoryLogger(),
+    });
+    expect(report.backup).not.toBeNull();
+    expect(await dumps(backupDir)).toHaveLength(1);
+  });
+
   it('migrates without a backup only when told to, and says so', async () => {
     const url = await databaseAtV1();
     const logger = new MemoryLogger();

@@ -53,16 +53,25 @@ jobs:
   docker:
     name: Docker image + compose smoke
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # bash -eo pipefail: a failing command before `| tee` fails the step.
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Build the image
+        working-directory: deploy
+        run: docker compose build
       # Upgrade N-1 → N (spec §8, VX-ADR-25): the base branch's image creates the database, the PR
       # image migrates it in place. On push to main this is a fresh install.
       - name: Build the base branch image
         if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          git worktree add ../base "origin/${{ github.base_ref }}"
+          git worktree add ../base "origin/$BASE_REF"
           docker build -f ../base/deploy/Dockerfile -t vectora:base ../base
       - name: Start the base branch image with data
         if: github.event_name == 'pull_request'
@@ -73,9 +82,13 @@ jobs:
           docker compose up -d --no-build --wait
           docker compose exec -T postgres psql -U vectora -d vectora -v ON_ERROR_STOP=1 \
             -c "CREATE TABLE upgrade_marker (id int); INSERT INTO upgrade_marker VALUES (42);"
-      - name: Build and start
+          docker compose stop vectora
+          # What the PR image will have to migrate, seen by the PR image itself.
+          VECTORA_IMAGE=vectora:local docker compose run --rm --no-deps -T vectora \
+            node migrate.js --status | tee ../status-before.txt
+      - name: Start
         working-directory: deploy
-        run: docker compose up -d --build --wait
+        run: docker compose up -d --no-build --wait
       - name: Health
         run: curl -fsS http://127.0.0.1:8080/api/health
       - name: Upgrade kept the data, schema up to date, backup readable
@@ -83,17 +96,19 @@ jobs:
         working-directory: deploy
         run: |
           test "$(docker compose exec -T postgres psql -U vectora -d vectora -tAc 'SELECT id FROM upgrade_marker')" = 42
-          docker compose exec -T vectora node migrate.js --status | tee status.txt
-          if grep -q pending status.txt; then exit 1; fi
-          # A backup exists only when the PR has migrations the base branch lacks.
-          docker compose exec -T vectora sh -c '
-            set -e
-            ls -l /data/backups 2>/dev/null || true
+          docker compose exec -T vectora node migrate.js --status | tee ../status-after.txt
+          test "$(grep -c '(up to date)$' ../status-after.txt)" = "$(grep -c . ../status-after.txt)"
+          if grep -q '(pending)$' ../status-before.txt; then expected=1; else expected=0; fi
+          docker compose exec -T -e EXPECTED="$expected" vectora sh -ec '
+            count=0
             for f in /data/backups/pre-migrate-*.dump; do
               [ -e "$f" ] || continue
+              count=$((count + 1))
               test "$(stat -c %a "$f")" = 600
               pg_restore --list "$f" | grep -q upgrade_marker
-            done'
+            done
+            echo "pre-migration backups: $count (expected: $EXPECTED or more)"
+            test "$count" -ge "$EXPECTED"'
       - name: Logs on failure
         if: failure()
         working-directory: deploy

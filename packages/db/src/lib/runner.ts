@@ -62,6 +62,18 @@ async function statuses(
   return result;
 }
 
+/** Tables, views, sequences… outside the system schemas: data a backup must not skip. */
+async function hasUserObjects(client: pg.ClientBase): Promise<boolean> {
+  const { rows } = await client.query<{ found: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+         AND left(n.nspname, 3) <> 'pg_'
+     ) AS found`,
+  );
+  return rows[0]?.found ?? true;
+}
+
 async function acquireLock(
   client: pg.ClientBase,
   timeoutMs: number,
@@ -116,7 +128,9 @@ export async function runMigrations(
       if (pending.length === 0) {
         return { before, applied: [], backup: null, lockWaitMs, migrateMs: 0 };
       }
-      const fresh = before.every((s) => s.current === null);
+      const fresh =
+        before.every((s) => s.current === null) &&
+        !(await hasUserObjects(client));
       let backup: BackupResult | null = null;
       if (fresh) {
         logger.log('empty database: installing the schema, no backup needed');
@@ -144,6 +158,8 @@ export async function runMigrations(
       }
       const migrateMs = Math.round(performance.now() - started);
       logger.log(`database migrated in ${migrateMs} ms`);
+      // Only now: a failed upgrade that restarts in a loop must not prune its own pre-upgrade dump.
+      if (backup) await options.backup?.prune?.();
       return { before, applied, backup, lockWaitMs, migrateMs };
     } finally {
       await client

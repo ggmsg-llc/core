@@ -17,7 +17,8 @@ RUN pnpm nx run-many -t build -p server web --configuration=production \
  && pnpm nx run server:prune
 
 # pg_dump/pg_restore for the pre-migration backup (VX-ADR-25), from the PGDG apt repository (its
-# signing key is checked by fingerprint). Only the two binaries and libpq reach the runtime image:
+# signing key: only the key with the pinned fingerprint is exported into the keyring apt trusts).
+# Only the two binaries and libpq reach the runtime image:
 # the full client package pulls in perl (~50 MB) for its wrapper scripts.
 FROM ${NODE_IMAGE} AS pgclient
 ARG PG_MAJOR
@@ -25,11 +26,12 @@ ARG PGDG_KEY_FINGERPRINT=B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
  && curl -fsSL -o /tmp/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
- && gpg --batch --quiet --with-colons --show-keys /tmp/pgdg.asc \
-    | grep -q "^fpr:::::::::${PGDG_KEY_FINGERPRINT}:" \
+ && export GNUPGHOME="$(mktemp -d)" \
+ && gpg --batch --quiet --import /tmp/pgdg.asc \
  && install -d -m 0755 /usr/share/postgresql-common/pgdg \
- && mv /tmp/pgdg.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
- && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
+ && gpg --batch --export "${PGDG_KEY_FINGERPRINT}" > /usr/share/postgresql-common/pgdg/pgdg.gpg \
+ && test -s /usr/share/postgresql-common/pgdg/pgdg.gpg \
+ && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
     > /etc/apt/sources.list.d/pgdg.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends postgresql-client-${PG_MAJOR} \

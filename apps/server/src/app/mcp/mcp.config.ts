@@ -1,4 +1,5 @@
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { dataDir } from '../data-dir.js';
 
 export const MCP_CONFIG = Symbol('McpConfig');
 
@@ -20,10 +21,7 @@ function list(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
-/** Data directory: `VECTORA_DATA_DIR` (the `/data` volume in the image), else `.vectora-data` in the cwd. */
-export function dataDir(env: NodeJS.ProcessEnv = process.env): string {
-  return resolve(env['VECTORA_DATA_DIR'] ?? '.vectora-data');
-}
+export { dataDir } from '../data-dir.js';
 
 export function mcpConfigFromEnv(
   env: NodeJS.ProcessEnv = process.env,

@@ -61,8 +61,50 @@ export function pgBossStep(): MigrationStep {
       if (current === null) {
         await client.query(getConstructionPlans(PGBOSS_SCHEMA));
       } else if (current < PGBOSS_SCHEMA_VERSION) {
-        await client.query(getMigrationPlans(PGBOSS_SCHEMA, current));
+        const { rows: partitionTables } = await client.query<{
+          tableName: string;
+          policy: string;
+        }>(
+          `SELECT table_name AS "tableName", policy FROM ${PGBOSS_SCHEMA}.queue WHERE partition = true`,
+        );
+        const plan = splitMigrationPlan(
+          getMigrationPlans(PGBOSS_SCHEMA, current, { partitionTables }),
+        );
+        await client.query(plan.transaction);
+        // CREATE INDEX CONCURRENTLY cannot run in a transaction block, and a multi-statement
+        // query is one: each build goes alone. They are IF NOT EXISTS, so a rerun after a crash
+        // here is safe; an invalid index left by a crash is rebuilt by pg-boss's maintenance.
+        for (const statement of plan.concurrent) await client.query(statement);
       }
     },
   };
+}
+
+/**
+ * pg-boss renders a migration as one script: the transactional block (`BEGIN … COMMIT;`) followed
+ * by inlined `CREATE INDEX CONCURRENTLY` builds, each preceded by an `-- inlined from` comment and
+ * separated by `;` (pg-boss `migrationStore.migrate`). Splits it back into those pieces.
+ */
+export function splitMigrationPlan(plan: string): {
+  transaction: string;
+  concurrent: string[];
+} {
+  const end = plan.lastIndexOf('COMMIT;');
+  if (end < 0) throw new Error('pg-boss migration plan has no COMMIT');
+  const transaction = plan.slice(0, end + 'COMMIT;'.length);
+  const concurrent = plan
+    .slice(end + 'COMMIT;'.length)
+    .split(/;\s*(?=--\s*inlined from|$)/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  for (const statement of concurrent) {
+    if (
+      !/^(--[^\n]*\n\s*)*CREATE (UNIQUE )?INDEX CONCURRENTLY /i.test(statement)
+    ) {
+      throw new Error(
+        'unexpected statement after COMMIT in the pg-boss migration plan',
+      );
+    }
+  }
+  return { transaction, concurrent };
 }
