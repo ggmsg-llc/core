@@ -19,11 +19,16 @@ ARG PNPM_VERSION
 RUN npm install -g pnpm@${PNPM_VERSION}
 ENV NODE_ENV=production \
     PORT=8080 \
-    ROLE=all
+    ROLE=all \
+    HOST=0.0.0.0 \
+    VECTORA_DATA_DIR=/data
+# HOST: listen on all interfaces inside the container; compose publishes the port on 127.0.0.1 only.
 WORKDIR /app
 COPY --from=build /repo/apps/server/dist ./
 RUN pnpm install --prod --frozen-lockfile
 COPY --from=build /repo/dist/apps/web/browser ./public
+# The data volume must be writable by the unprivileged user (API tokens until the database lands).
+RUN mkdir -p /data && chown node:node /data
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

@@ -1,0 +1,26 @@
+import type { ProjectSummary } from '@vectora-os/contracts';
+
+export const PROJECTS_READER = Symbol('ProjectsReader');
+
+/** Read port to the Projects module. The spike serves a fixture until Projects exists. */
+export interface ProjectsReader {
+  get(projectId: string): Promise<ProjectSummary | undefined>;
+}
+
+export class FixtureProjectsReader implements ProjectsReader {
+  private readonly projects: ProjectSummary[] = [
+    {
+      id: 'demo',
+      key: 'DEMO',
+      name: 'Demo project',
+      description:
+        'Fixture served by the MCP spike (VX-4) until the Projects module exists.',
+      version: 1,
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    },
+  ];
+
+  async get(projectId: string): Promise<ProjectSummary | undefined> {
+    return this.projects.find((project) => project.id === projectId);
+  }
+}

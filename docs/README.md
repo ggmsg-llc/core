@@ -15,6 +15,7 @@
 
 ## Agents
 
+- [Connecting agents over MCP](mcp.md) — tokens, Claude Code and Codex setup, security defaults.
 - [Third-party skills intake](skills-intake.md) — which vendor skills are pinned, rejected or deferred, and why.
 
 <!-- aios:start — managed by Vectora Kit; edit outside this block -->
