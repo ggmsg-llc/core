@@ -71,3 +71,6 @@ __screenshots__/
 .runs/
 # aios:end
 test-results/
+
+# Local data of a dev VECTORA instance (API tokens etc.)
+.vectora-data/

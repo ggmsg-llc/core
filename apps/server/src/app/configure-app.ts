@@ -1,0 +1,14 @@
+import { type INestApplication, RequestMethod } from '@nestjs/common';
+
+/** HTTP setup shared by `main.ts` and the integration tests. */
+export function configureApp(app: INestApplication): void {
+  // REST lives under /api; the MCP endpoint is /mcp (spec §7).
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: 'mcp', method: RequestMethod.ALL }],
+  });
+}
+
+/** Loopback by default (spec §7); the container sets HOST=0.0.0.0 and publishes the port on 127.0.0.1. */
+export function listenHost(env: NodeJS.ProcessEnv = process.env): string {
+  return env['HOST'] || '127.0.0.1';
+}
