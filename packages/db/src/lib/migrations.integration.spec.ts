@@ -173,7 +173,8 @@ describe('runMigrations (PG 19, Testcontainers)', () => {
       '--no-owner',
       '/tmp/pre.dump',
     ]);
-    expect(restore.exitCode).toBe(0);
+    // The whole result, so a failure shows pg_restore's own message.
+    expect(restore).toMatchObject({ exitCode: 0 });
     const restoredRows = await testbed.query<{ name: string }>(
       restored,
       'SELECT name FROM items ORDER BY id',

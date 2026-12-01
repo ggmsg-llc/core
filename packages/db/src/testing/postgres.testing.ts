@@ -127,9 +127,15 @@ export class PostgresTestbed {
     return { exitCode: result.exitCode, output: result.output };
   }
 
+  /**
+   * Copies a host file into the container, readable by its `postgres` user: dumps are 0600 on
+   * POSIX hosts, and the copy would keep that mode and its host owner.
+   */
   async copyToContainer(source: string, target: string): Promise<void> {
     if (!this.container) throw new Error('start() first');
-    await this.container.copyFilesToContainer([{ source, target }]);
+    await this.container.copyFilesToContainer([
+      { source, target, mode: 0o644 },
+    ]);
   }
 
   async query<T extends pg.QueryResultRow>(
