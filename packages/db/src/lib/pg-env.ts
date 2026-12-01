@@ -61,8 +61,10 @@ export function pgEnvFromUrl(
  * read the dump the app would refuse to send (OWASP A02). By default node-pg treats `prefer`,
  * `require`, `verify-ca` and `ssl=true` as TLS with full certificate verification, and libpq does
  * not: they become `verify-full`. `no-verify` (encrypted, unverified in node-pg) becomes `require`.
- * With `uselibpqcompat=true` node-pg follows libpq, and the mode passes through as it is. Unknown
- * modes fail closed.
+ * With `uselibpqcompat=true` node-pg follows libpq, except that it never falls back to plaintext:
+ * `prefer` and `allow` become `require`. `allow` in the URL means verified TLS to node-pg, but an
+ * inherited `PGSSLMODE=allow` means plaintext to it, so only the URL one is upgraded. Unknown modes
+ * fail closed.
  */
 function sslModeForLibpq(
   params: URLSearchParams,
@@ -70,16 +72,20 @@ function sslModeForLibpq(
 ): string | undefined {
   const libpqCompat = params.get('uselibpqcompat') === 'true';
   const ssl = params.get('ssl');
-  const mode =
+  const fromUrl =
     params.get('sslmode') ??
-    (ssl === 'true' || ssl === '1' ? 'require' : undefined) ??
-    (inheritedMode || undefined);
+    (ssl === 'true' || ssl === '1' ? 'require' : undefined);
+  const mode = fromUrl ?? (inheritedMode || undefined);
   if (!mode) return undefined;
   if (mode === 'no-verify') return 'require';
   if (!LIBPQ_SSLMODES.has(mode)) {
     throw new Error(`DATABASE_URL has an unsupported sslmode "${mode}"`);
   }
-  if (libpqCompat || mode === 'disable' || mode === 'allow') return mode;
+  if (mode === 'disable') return mode;
+  if (libpqCompat) {
+    return mode === 'prefer' || mode === 'allow' ? 'require' : mode;
+  }
+  if (mode === 'allow' && fromUrl === undefined) return mode;
   return 'verify-full';
 }
 

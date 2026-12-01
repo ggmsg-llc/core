@@ -55,6 +55,23 @@ describe('pgEnvFromUrl', () => {
     expect(mode('postgres://h/db?sslmode=require&uselibpqcompat=true')).toEqual(
       expect.objectContaining({ PGSSLMODE: 'require' }),
     );
+    expect(mode('postgres://h/db?sslmode=allow')['PGSSLMODE']).toBe(
+      'verify-full',
+    );
+    expect(
+      mode('postgres://h/db?sslmode=prefer&uselibpqcompat=true')['PGSSLMODE'],
+    ).toBe('require');
+    expect(
+      mode('postgres://h/db?sslmode=allow&uselibpqcompat=true')['PGSSLMODE'],
+    ).toBe('require');
+    expect(
+      mode('postgres://h/db?sslmode=verify-ca&uselibpqcompat=true')[
+        'PGSSLMODE'
+      ],
+    ).toBe('verify-ca');
+    expect(mode('postgres://h/db', { PGSSLMODE: 'allow' })['PGSSLMODE']).toBe(
+      'allow',
+    );
     expect(mode('postgres://h/db')['PGSSLMODE']).toBeUndefined();
     expect(() => mode('postgres://h/db?sslmode=bogus')).toThrow(
       'unsupported sslmode',
