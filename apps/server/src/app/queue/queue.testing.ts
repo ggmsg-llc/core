@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import type { PgBoss } from 'pg-boss';
 import type { Role } from './queue.config.js';
+import { pgBossStep } from './queue.migrations.js';
 import { QueueService, type QueueServiceOptions } from './queue.service.js';
 
 /** Test-only view of the raw pg-boss client; production code never gets it. */
@@ -34,6 +35,13 @@ export class QueueTestbed {
     this.pool = new pg.Pool({
       connectionString: this.container.getConnectionUri(),
     });
+    // In production the migration runner does this before pg-boss starts (VX-ADR-26).
+    const client = await this.pool.connect();
+    try {
+      await pgBossStep().apply(client);
+    } finally {
+      client.release();
+    }
   }
 
   async queue(

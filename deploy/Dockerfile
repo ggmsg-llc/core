@@ -4,6 +4,8 @@
 
 ARG NODE_IMAGE=node:26-bookworm-slim
 ARG PNPM_VERSION=12.25.1
+# Major of the Postgres in docker-compose.yml; pg_dump must not be older (VX-ADR-25).
+ARG PG_MAJOR=19
 
 FROM ${NODE_IMAGE} AS build
 ARG PNPM_VERSION
@@ -14,8 +16,40 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm nx run-many -t build -p server web --configuration=production \
  && pnpm nx run server:prune
 
+# pg_dump/pg_restore for the pre-migration backup (VX-ADR-25), from the PGDG apt repository (its
+# signing key is checked by fingerprint). Only the two binaries and libpq reach the runtime image:
+# the full client package pulls in perl (~50 MB) for its wrapper scripts.
+FROM ${NODE_IMAGE} AS pgclient
+ARG PG_MAJOR
+ARG PGDG_KEY_FINGERPRINT=B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+ && curl -fsSL -o /tmp/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && gpg --batch --quiet --with-colons --show-keys /tmp/pgdg.asc \
+    | grep -q "^fpr:::::::::${PGDG_KEY_FINGERPRINT}:" \
+ && install -d -m 0755 /usr/share/postgresql-common/pgdg \
+ && mv /tmp/pgdg.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+ && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
+    > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends postgresql-client-${PG_MAJOR} \
+ && mkdir -p /out/bin /out/lib \
+ && cp /usr/lib/postgresql/${PG_MAJOR}/bin/pg_dump /usr/lib/postgresql/${PG_MAJOR}/bin/pg_restore /out/bin/ \
+ && cp -P /usr/lib/*-linux-gnu/libpq.so.5* /out/lib/
+
 FROM ${NODE_IMAGE} AS runtime
 ARG PNPM_VERSION
+ARG PG_MAJOR
+# libpq's own dependencies (Kerberos, LDAP) from Debian; zlib, lz4, zstd and OpenSSL are in the base.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libgssapi-krb5-2 libldap-2.5-0 \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=pgclient /out/bin/ /usr/local/bin/
+COPY --from=pgclient /out/lib/ /usr/local/lib/
+RUN ldconfig \
+ && if ldd /usr/local/bin/pg_dump /usr/local/bin/pg_restore | grep -q "not found"; then exit 1; fi \
+ && pg_dump --version | grep -q "(PostgreSQL) ${PG_MAJOR}\." \
+ && pg_restore --version | grep -q "(PostgreSQL) ${PG_MAJOR}\."
 RUN npm install -g pnpm@${PNPM_VERSION}
 ENV NODE_ENV=production \
     PORT=8080 \
@@ -27,10 +61,11 @@ WORKDIR /app
 COPY --from=build /repo/apps/server/dist ./
 RUN pnpm install --prod --frozen-lockfile
 COPY --from=build /repo/dist/apps/web/browser ./public
-# The data volume must be writable by the unprivileged user (API tokens until the database lands).
+# The data volume must be writable by the unprivileged user (API tokens, pre-migration backups).
 RUN mkdir -p /data && chown node:node /data
 USER node
 EXPOSE 8080
+# start-period: an upgrade migrates (and dumps) before the HTTP server is up.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD node -e "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "main.js"]

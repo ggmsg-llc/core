@@ -55,7 +55,9 @@ export class QueueService implements OnModuleInit, OnApplicationShutdown {
       connectionString: config.databaseUrl,
       application_name: `vectora-${config.role}`,
       useListenNotify: options.listenNotify ?? false,
-      migrate: true,
+      // The schema is migrated by the shared runner before startup (VX-ADR-26); pg-boss only
+      // checks that it matches this release and refuses to start otherwise.
+      migrate: false,
       // Maintenance and cron belong to the worker; an API-only process just enqueues.
       supervise: worker,
       schedule: worker,

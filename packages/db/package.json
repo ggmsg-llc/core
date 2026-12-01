@@ -16,6 +16,7 @@
   },
   "files": [
     "dist",
+    "drizzle",
     "!**/*.tsbuildinfo"
   ],
   "nx": {
@@ -23,7 +24,29 @@
     "tags": [
       "type:lib",
       "platform:node"
-    ]
+    ],
+    "targets": {
+      "generate": {
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "packages/db",
+          "command": "drizzle-kit generate"
+        }
+      },
+      "test": {
+        "dependsOn": [
+          "build"
+        ]
+      }
+    }
   },
-  "dependencies": {}
+  "dependencies": {
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "12.2.2",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11"
+  }
 }
