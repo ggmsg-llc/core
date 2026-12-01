@@ -46,7 +46,9 @@
     "council": "node scripts/council.mjs",
     "evals": "node scripts/evals.mjs",
     "org": "node runtime/cli.mjs",
-    "new": "node scripts/new.mjs"
+    "new": "node scripts/new.mjs",
+    "licenses:check": "node tools/licenses/check-licenses.mjs",
+    "licenses:test": "node --test tools/licenses/"
   },
   "dependencies": {
     "@angular/cdk": "~22.3.0",

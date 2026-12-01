@@ -1,0 +1,42 @@
+{
+  "$comment": "Dependency license policy (VX-42). Changing it needs a human review. prod: packages that ship in the image; dev: build and test tooling only (adds to prod); apache: the production tree of workspace packages licensed Apache-2.0 must be permissive and must not reach AGPL workspace code. A workspace package without a license field is under the root license. exceptions: name@version whose package.json license is missing or wrong; `license` is what the package really is, checked by a human against its LICENSE file. See docs/licenses.md.",
+  "rootLicense": "AGPL-3.0-only",
+  "allow": {
+    "prod": [
+      "MIT",
+      "MIT-0",
+      "Apache-2.0",
+      "ISC",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "0BSD",
+      "BlueOak-1.0.0",
+      "CC0-1.0",
+      "Unlicense",
+      "Zlib"
+    ],
+    "dev": ["MPL-2.0", "CC-BY-4.0", "WTFPL", "Python-2.0"],
+    "apache": [
+      "MIT",
+      "MIT-0",
+      "Apache-2.0",
+      "ISC",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "0BSD",
+      "BlueOak-1.0.0",
+      "CC0-1.0",
+      "Unlicense",
+      "Zlib"
+    ]
+  },
+  "exceptions": [
+    {
+      "package": "union",
+      "version": "0.5.0",
+      "license": "MIT",
+      "reason": "package.json has no license field; its LICENSE file is the MIT text. Dev only (@nx/web → http-server).",
+      "approvedBy": "VX-42"
+    }
+  ]
+}

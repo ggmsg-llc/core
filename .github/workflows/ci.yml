@@ -25,6 +25,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Dependency licenses against tools/licenses/policy.json (VX-42, docs/licenses.md).
+      - name: Dependency licenses
+        run: |
+          pnpm licenses:test
+          pnpm licenses:check
       - name: Nx sync check
         run: pnpm nx sync:check
       - name: Build

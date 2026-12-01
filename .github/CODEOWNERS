@@ -29,3 +29,6 @@ package.json                 @iamvasiliev143
 /.codex/                     @iamvasiliev143
 /.claude/settings.json       @iamvasiliev143
 /AGENTS.md                   @iamvasiliev143
+
+# Dependency license policy (docs/licenses.md)
+/tools/licenses/policy.json  @iamvasiliev143
