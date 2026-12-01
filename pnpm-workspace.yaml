@@ -11,6 +11,9 @@ allowBuilds:
   lmdb: false
   msgpackr-extract: false
   less: false
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
 minimumReleaseAgeExclude:
   - '@taiga-ui/cdk@5.35.0'
   - '@taiga-ui/core@5.35.0'
