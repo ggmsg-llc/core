@@ -26,6 +26,15 @@
       "allowedVersions": "<27"
     },
     {
+      "description": "engines and devEngines stay ranges (Node 26.x, pnpm >= the packageManager version): pinning them would make devEngines (onFail: error) reject every other 26.x",
+      "matchDepTypes": [
+        "engines",
+        "devEngines.runtime",
+        "devEngines.packageManager"
+      ],
+      "rangeStrategy": "replace"
+    },
+    {
       "description": "pgvector image: only new pgvector releases for Postgres 19 on bookworm. A Postgres major upgrade is a deliberate change (PG_MAJOR in deploy/Dockerfile, pg_dump; VX-ADR-25).",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["pgvector/pgvector"],
