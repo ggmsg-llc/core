@@ -193,7 +193,9 @@ export class PgDumpBackup implements Backup {
           this.logger.log(
             `pre-migration backup in progress: ${formatBytes(size)}, ${seconds} s`,
           );
-        });
+        })
+        // A progress line is never worth an unhandled rejection that stops the upgrade.
+        .catch(() => undefined);
     }, this.progressIntervalMs);
     try {
       return await work();

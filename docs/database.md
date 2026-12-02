@@ -46,7 +46,7 @@ services:
       start_interval: 2s
 ```
 
-The start interval needs Docker Engine 25 or newer, which is the minimum supported version.
+Docker Engine 25 or newer is the minimum supported version. Older engines ignore the start interval and probe every 30 s during the start period, so the container reports healthy up to 30 s later; they reject `start_interval` in a compose file.
 
 ### ROLE=worker
 
@@ -55,8 +55,9 @@ The healthcheck asks the HTTP API, and a process with `ROLE=worker` does not ser
 ```yaml
 services:
   vectora-worker:
-    image: vectora:local
+    image: vectora:local # the same image, depends_on, volumes and environment as `vectora`
     environment:
+      DATABASE_URL: postgres://vectora:${POSTGRES_PASSWORD:-vectora}@postgres:5432/vectora
       ROLE: worker
     healthcheck:
       disable: true
