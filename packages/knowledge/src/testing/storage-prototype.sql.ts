@@ -1,5 +1,5 @@
 /**
- * Prototype of the embedding storage proposed in VX-ADR-27 (embedding sets, a partial HNSW
+ * Prototype of the embedding storage of VX-ADR-27 (embedding sets, a partial HNSW
  * index per set; VX-5 spike). It exists to test the design on real pgvector; the
  * production schema is a Drizzle migration in packages/db (separate task) and may rename things.
  */
