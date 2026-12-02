@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { NodeAdapter } from '@nestjs/platform-node';
 import { Test } from '@nestjs/testing';
 import { ProjectGetOutput } from '@vectora-os/contracts';
 import { request as httpRequest } from 'node:http';
@@ -98,7 +99,7 @@ beforeAll(async () => {
     .overrideProvider(API_TOKEN_STORE)
     .useValue(new InMemoryApiTokenStore())
     .compile();
-  app = moduleRef.createNestApplication({ logger: false });
+  app = moduleRef.createNestApplication(new NodeAdapter(), { logger: false });
   configureApp(app);
   await app.listen(0, '127.0.0.1');
   port = (app.getHttpServer().address() as { port: number }).port;

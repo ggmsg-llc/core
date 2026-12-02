@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
 import { AppModule } from './app/app.module.js';
 import { MigrationError } from '@vectora-os/db';
 import { createWorkerContext } from './app/bootstrap.js';
@@ -27,7 +28,10 @@ if (role === 'worker') {
   await createWorkerContext(AppModule);
   Logger.log('Worker is running (ROLE=worker)');
 } else {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestNodeApplication>(
+    AppModule,
+    new NodeAdapter(),
+  );
   app.enableShutdownHooks();
   configureApp(app);
   const port = process.env['PORT'] ?? 8080;
