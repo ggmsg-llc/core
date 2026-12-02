@@ -12,7 +12,7 @@ Task: [VX-5](https://app.notion.com/p/4280271f008881a995e3f989308ca2ea). Decisio
 
 ## Machine
 
-AMD Ryzen 5 7500F (6 cores, 12 threads), 32 GB RAM, NVIDIA GeForce RTX 4060 Ti 8 GB (driver 610.88), Windows 11 Pro 10.0.26300, Docker Desktop (VM: 12 CPUs, 15.5 GB). Ollama 0.40.19 in the `ollama/ollama` container, two instances: one with the GPU (CUDA), one CPU-only. Node 26.13.1. Quality is deterministic; speed comes from four runs (see "Variance").
+AMD Ryzen 5 7500F (6 cores, 12 threads), 32 GB RAM, NVIDIA GeForce RTX 4060 Ti 8 GB (driver 610.88), Windows 11 Pro 10.0.26300, Docker Desktop (VM: 12 CPUs, 15.5 GB). Ollama 0.40.19 in the `ollama/ollama` container, two instances: one with the GPU (CUDA), one CPU-only. Node 26.13.1. Quality is deterministic; speed comes from six CPU runs and three runs on an idle GPU (see "Variance").
 
 ## Quality
 
@@ -48,22 +48,22 @@ Why the hybrid falls behind: RRF rewards agreement between the lists. An OR-ed F
 
 ## Speed
 
-Corpus embedded as documents in batches of 64 (a warm-up batch is not timed); queries embedded one by one. Four runs with the same code; the range is min–max over them, "best" is the run with the GPU otherwise idle.
+Corpus embedded as documents in batches of 64 (a warm-up batch is not timed); queries embedded one by one. The range is min–max over the runs; "best" is the fastest run.
 
-| Ollama | Model            | Dim | Chunks/s (range) | Chunks/s (best) | Query p50, ms (range) | Query p95, ms (range) |
-| ------ | ---------------- | --- | ---------------- | --------------- | --------------------- | --------------------- |
-| CPU    | nomic-embed-text | 768 | 13.3–16.6        | 16.6            | 17.5–27.3             | 35.6–57.5             |
-| CPU    | embeddinggemma   | 768 | 21.2–29.7        | 29.7            | 15.7–22.0             | 18.4–36.1             |
-| CPU    | all-minilm       | 384 | 62.7–96.8        | 96.8            | 6.4–8.6               | 9.7–14.5              |
-| GPU    | nomic-embed-text | 768 | 40.4–134.3       | 134.3           | 8.7–22.8              | 14.7–35.9             |
-| GPU    | embeddinggemma   | 768 | 21.0–95.1        | 95.1            | 10.8–42.1             | 19.0–74.4             |
-| GPU    | all-minilm       | 384 | 53.4–198.7       | 198.7           | 5.7–22.1              | 9.0–35.4              |
+| Ollama             | Model            | Dim | Chunks/s (range) | Chunks/s (best) | Query p50, ms (range) | Query p95, ms (range)          |
+| ------------------ | ---------------- | --- | ---------------- | --------------- | --------------------- | ------------------------------ |
+| CPU (6 runs)       | nomic-embed-text | 768 | 11.9–16.6        | 16.6            | 16.4–27.3             | 34.7–57.5                      |
+| CPU (6 runs)       | embeddinggemma   | 768 | 19.6–29.7        | 29.7            | 15.7–22.0             | 18.4–100.9                     |
+| CPU (6 runs)       | all-minilm       | 384 | 62.7–96.8        | 96.8            | 5.7–8.6               | 8.1–14.5                       |
+| GPU, idle (3 runs) | nomic-embed-text | 768 | 187.4–188.7      | 188.7           | 6.8–10.9              | 8.7–8.8 (993 in the first run) |
+| GPU, idle (3 runs) | embeddinggemma   | 768 | 123.1–129.0      | 129.0           | 9.5–10.0              | 11.6–13.3                      |
+| GPU, idle (3 runs) | all-minilm       | 384 | 253.8–264.9      | 264.9           | 5.1–6.3               | 6.1–13.8                       |
 
 Model memory as Ollama reports it (`ollama ps`, CPU): all-minilm 49 MB, nomic-embed-text 389 MB, embeddinggemma 692 MB. Context: all-minilm 256 tokens (longer chunks are cut with `truncate: true`), nomic-embed-text and embeddinggemma 2048.
 
-On CPU, embeddinggemma indexes 21–30 chunks a second: 10,000 chunks in 6–8 minutes, with query latency of 16–22 ms (p50). That is acceptable for a background queue without a GPU, which is the usual self-hosted case.
+On CPU, embeddinggemma indexes 20–30 chunks a second: 10,000 chunks in 6–9 minutes, with query latency of 16–22 ms (p50). That is acceptable for a background queue without a GPU, which is the usual self-hosted case. A GPU makes indexing about 3× (all-minilm) to 13× (nomic-embed-text) faster, about 5× for embeddinggemma; query latency barely changes.
 
-**Variance.** The GPU was shared with other work on this desktop during the later runs (79 % utilization and 7.4 GB in use before a run started), so the GPU columns spread by up to 4×; take the best run as what an idle GPU does and the CPU columns as the planning numbers. The very first run, before the warm-up embedded a full batch, had nomic-embed-text on GPU at 23 chunks/s with a query p95 of 946 ms: that run is not counted. All four runs are committed: `eval/results/2026-12-02-run1.json` (the best run, idle GPU) to `run4.json`. Quality is the same in all four; the per-type numbers above are from run 2 onwards, after the query types were corrected (see "Changes to the golden set").
+**Variance.** The GPU rows come from three runs on an idle GPU (2–19 % utilization and about 1 GB in use before a run): they agree within 5 %. The first of them had a few slow single-text queries right after the container started (nomic-embed-text p95 993 ms); the next two did not. CPU runs vary more (up to 1.5× in chunks/s), because the desktop kept running other work on the CPU. Earlier GPU runs on a GPU shared with other work (79 % utilization, 7.4 GB in use) were up to 4× slower and are no longer in the table. Files in `eval/results`: `2026-12-02-idle-gpu-run1..3.json` and `2026-12-02-idle-cpu-run1..2.json` (this table), `2026-12-02-run1..4.json` (the earlier runs: their CPU columns are in the table, their GPU columns are not). Quality is the same in every run; the per-type numbers above are from run 2 onwards, after the query types were corrected (see "Changes to the golden set").
 
 ## BYOK adapter
 
@@ -131,13 +131,13 @@ docker exec <container> ollama pull nomic-embed-text   # likewise embeddinggemma
 pnpm nx run knowledge:bench                             # BENCH_OLLAMA="gpu=http://127.0.0.1:11434,cpu=http://127.0.0.1:11435"
 ```
 
-Results: `eval/results/2026-12-02-run1.json` … `run4.json`. The bench is manual and not part of CI or `pnpm verify`.
+Results: `eval/results/2026-12-02-*.json` (see "Variance"). The bench is manual and not part of CI or `pnpm verify`.
 
 ## Limitations of this evaluation
 
 - The golden set is small (239 chunks, 60 queries), synthetic and written by one author together with its judgements: absolute numbers are optimistic, the ranking between models is what matters. The same author writing chunks and queries can make paraphrases easier than real ones.
 - The FTS baseline is an approximation; the product's FTS configuration is decided in its own task.
-- Speed is from one desktop machine and Docker Desktop on Windows, with a GPU shared with other work; a VPS without a GPU will be slower than the CPU columns here.
+- Speed is from one desktop machine and Docker Desktop on Windows; a VPS without a GPU will be slower than the CPU rows here.
 - `pnpm nx test knowledge` now needs Docker (the storage prototype test), like `packages/db`; where integration tests run is decided in the CI task about Testcontainers.
 
 ## Open questions
