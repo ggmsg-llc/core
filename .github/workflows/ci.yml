@@ -114,6 +114,34 @@ jobs:
             done
             echo "pre-migration backups: $count (expected: $EXPECTED or more)"
             test "$count" -ge "$EXPECTED"'
+      # VX-58: a pre-migration dump that runs longer than the old healthcheck allowed (~90 s).
+      # A database with a user table and no Vectora schema always gets a dump; a lock held on that
+      # table stalls pg_dump for 150 s. `up --wait` must still succeed and the logs show progress.
+      # With the old start-period=20s this step fails: the container turns unhealthy mid-dump.
+      - name: Slow pre-migration backup keeps the container starting
+        if: github.event_name == 'pull_request'
+        working-directory: deploy
+        run: |
+          docker compose down -v
+          docker compose up -d --wait postgres
+          psql() { docker compose exec -T postgres psql -U vectora -d vectora -v ON_ERROR_STOP=1 "$@"; }
+          psql -c "CREATE TABLE upgrade_marker (id int); INSERT INTO upgrade_marker VALUES (42);"
+          psql -c "BEGIN; LOCK TABLE upgrade_marker IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(150); COMMIT;" \
+            < /dev/null > ../lock.log 2>&1 &
+          locked=0
+          for _ in $(seq 1 30); do
+            locked=$(psql -tAc "SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid = l.relation
+              WHERE c.relname = 'upgrade_marker' AND l.mode = 'AccessExclusiveLock' AND l.granted")
+            [ "$locked" = 1 ] && break
+            sleep 1
+          done
+          test "$locked" = 1
+          started=$(date +%s)
+          docker compose up -d --no-build --wait
+          echo "healthy after $(( $(date +%s) - started )) s"
+          docker compose logs vectora | grep 'pre-migration backup in progress'
+          test "$(psql -tAc 'SELECT id FROM upgrade_marker')" = 42
+          wait
       - name: Logs on failure
         if: failure()
         working-directory: deploy
