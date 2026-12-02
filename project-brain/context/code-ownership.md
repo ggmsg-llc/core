@@ -3,7 +3,7 @@ type: context
 title: Code ownership
 status: active
 date: 2026-11-30
-owner: knowledge-curator
+owner: context-engineer
 tags: [ownership, codeowners, responsibility]
 review_by: 2027-05-30
 ---
@@ -23,7 +23,7 @@ Who owns which code and which agent zone covers it. Human owners approve changes
 | `packages/contracts/` (REST/MCP) | product owner | `api-engineer` | `code-reviewer` |
 | `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | product owner | any (via ADR) | `code-reviewer`, `security-reviewer` |
 | `docs/adr/` | product owner | `software-architect` | `code-reviewer` |
-| `.github/`, `.agents/`, `policies/`, `scripts/gates.mjs`, `.mcp.json`, `.codex/`, `.claude/settings.json`, `AGENTS.md` | product owner | `cicd-engineer`, `knowledge-curator` | `code-reviewer`, `security-reviewer` |
+| `.github/`, `.agents/`, `policies/`, `scripts/gates.mjs`, `.mcp.json`, `.codex/`, `.claude/settings.json`, `AGENTS.md` | product owner | `devops-engineer`, `context-engineer` | `code-reviewer`, `security-reviewer` |
 
 The human owners are mirrored in [`.github/CODEOWNERS`](../../.github/CODEOWNERS).
 
