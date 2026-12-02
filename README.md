@@ -12,11 +12,13 @@ What Vectora is, its editions (Kit, Core, Cloud, Enterprise) and where the line 
 
 ```bash
 cd deploy
+cp .env.example .env    # optional: port, allowed hosts, database password, upgrade settings
 docker compose up -d --build
-curl http://localhost:8080/api/health
 ```
 
-Two containers: `vectora` (API + MCP + worker + web) and `postgres` (PostgreSQL 19 + pgvector).
+Open http://localhost:8080 for the web app; `curl http://localhost:8080/api/health` returns `{"status":"ok"}`. MCP clients connect to http://localhost:8080/mcp.
+
+Two containers: `vectora` (API + MCP + worker + web) and `postgres` (PostgreSQL 19 + pgvector). All settings live in `deploy/.env`; [`deploy/.env.example`](deploy/.env.example) lists them with their defaults. The instance listens on 127.0.0.1 only: put a reverse proxy with TLS in front of it to reach it from other machines.
 
 ## Develop
 

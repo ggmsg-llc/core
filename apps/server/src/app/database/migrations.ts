@@ -46,7 +46,7 @@ export function migrationConfigFromEnv(
 ): MigrationConfig | null {
   const databaseUrl = env['DATABASE_URL']?.trim();
   if (!databaseUrl) return null;
-  const backup = (env['VECTORA_MIGRATE_BACKUP'] ?? 'on').trim().toLowerCase();
+  const backup = (env['VECTORA_MIGRATE_BACKUP']?.trim() || 'on').toLowerCase();
   if (backup !== 'on' && backup !== 'off') {
     throw new Error('VECTORA_MIGRATE_BACKUP must be on or off');
   }

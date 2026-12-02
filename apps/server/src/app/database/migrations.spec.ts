@@ -22,6 +22,17 @@ describe('migrationConfigFromEnv', () => {
     });
   });
 
+  it('treats empty values as unset: compose passes blank lines of deploy/.env through', () => {
+    expect(
+      migrationConfigFromEnv({
+        DATABASE_URL: 'postgres://h/db',
+        VECTORA_MIGRATE_BACKUP: '',
+        VECTORA_MIGRATE_LOCK_TIMEOUT: '',
+        VECTORA_MIGRATE_WAIT: ' ',
+      }),
+    ).toMatchObject({ backup: true, lockTimeoutMs: 600_000, waitMs: 300_000 });
+  });
+
   it('reads overrides and rejects nonsense', () => {
     expect(
       migrationConfigFromEnv({

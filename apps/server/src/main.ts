@@ -10,6 +10,7 @@ import {
 } from './app/database/migrations.js';
 import { configureApp, listenHost } from './app/configure-app.js';
 import { parseRole } from './app/queue/queue.config.js';
+import { serveWeb, webDir } from './app/web/web-static.js';
 
 const role = parseRole(process.env['ROLE']);
 
@@ -34,6 +35,10 @@ if (role === 'worker') {
   );
   app.enableShutdownHooks();
   configureApp(app);
+  const web = webDir(process.env, import.meta.dirname);
+  if (!serveWeb(app, web)) {
+    Logger.log(`No web build in ${web}; serving the API only`);
+  }
   const port = process.env['PORT'] ?? 8080;
   const host = listenHost();
   await app.listen(port, host);
