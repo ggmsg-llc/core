@@ -1,11 +1,11 @@
 # VX-5 spike: embedding providers
 
-Task: [VX-5](https://app.notion.com/p/4280271f008881a995e3f989308ca2ea). Decisions: spec v0.4 §3, §5, Q10; [VX-ADR-14](https://app.notion.com/p/4280271f008881828e3ff8244c542eab) (embeddings off by default, measure local models on a golden set); storage proposed in [VX-ADR-27](https://app.notion.com/p/42a0271f008881e8986fcf4ef3971b5c) (Proposed). Date: 2026-12-02.
+Task: [VX-5](https://app.notion.com/p/4280271f008881a995e3f989308ca2ea). Decisions: spec v0.4 §3, §5, Q10; [VX-ADR-14](https://app.notion.com/p/4280271f008881828e3ff8244c542eab) (embeddings off by default, measure local models on a golden set); storage proposed in [VX-ADR-27](https://app.notion.com/p/42a0271f008881e8986fcf4ef3971b5c) (accepted 2026-12-02). Date: 2026-12-02.
 
 ## Summary
 
 - One adapter interface (`EmbeddingProvider`) with two HTTP providers on plain `fetch`: Ollama (`/api/embed`) and OpenAI-compatible (`/embeddings`), plus `off`. No new dependencies.
-- **Recommended default model for the Ollama wizard: `embeddinggemma`** (768 dimensions). It is the only one of the three that handles Russian, Ukrainian and cross-language queries: nDCG@10 0.920 against 0.524 for FTS alone. Its license (Gemma Terms of Use) needs review before it becomes the default: see open questions.
+- **Best of the three: `embeddinggemma`** (768 dimensions), the only one that handles Russian, Ukrainian and cross-language queries: nDCG@10 0.920 against 0.524 for FTS alone. **Decision (product owner, 2026-12-02):** no default model yet. Its license is the Gemma Terms of Use, so multilingual models with permissive licenses are measured first ([task](https://app.notion.com/p/42a0271f0088815981bbff56aa697720)); until then the wizard does not pick a model for the user.
 - `nomic-embed-text` and `all-minilm` are English-only models. On this mixed-language set nomic only matches FTS (nDCG@10 0.544 against 0.524), and all-minilm is below it (0.462).
 - Plain RRF (k = 60, top 50 from each side) **hurts** a strong vector model: embeddinggemma drops from 0.920 to 0.657, worst on cross-language queries (0.872 → 0.293). Halving the FTS weight barely helps (0.674). Tuning the hybrid is a retrieval question for its own task, not a provider question.
 - Storage and reindexing with embedding sets and a partial HNSW index per set work on the shipped pgvector 0.8.7 / PG 19 (prototype test, VX-ADR-27).
@@ -115,7 +115,7 @@ Known limitations:
 
 ## Storage and reindexing
 
-Proposed in [VX-ADR-27](https://app.notion.com/p/42a0271f008881e8986fcf4ef3971b5c): `embedding_set` per provider + model + dimension; `knowledge_embedding(set_id, chunk_id, embedding vector)` without a fixed dimension; a partial HNSW index per set on `(embedding::vector(N))` (`halfvec(N)` for 2001–4000 dimensions; more is an error with a hint to set `dimensions`); `source_version.set_id`. A trigger checks every written vector against its set's dimension, also while a set is building and has no index. Reindex: new set `building` → backfill through the queue while new chunks are written to both sets → `CREATE INDEX CONCURRENTLY` → the index must be valid (`embeddingIndexStateSql`; a failed or cancelled concurrent build leaves an INVALID index that `IF NOT EXISTS` skips, so it is dropped and built again) → switch `active` in one transaction → drop the old set after a pause. Prototype: `src/testing/storage-prototype.sql.ts` and `src/lib/embeddings/storage.integration.spec.ts`.
+Accepted as [VX-ADR-27](https://app.notion.com/p/42a0271f008881e8986fcf4ef3971b5c): `embedding_set` per provider + model + dimension; `knowledge_embedding(set_id, chunk_id, embedding vector)` without a fixed dimension; a partial HNSW index per set on `(embedding::vector(N))` (`halfvec(N)` for 2001–4000 dimensions; more is an error with a hint to set `dimensions`); `source_version.set_id`. A trigger checks every written vector against its set's dimension, also while a set is building and has no index. Reindex: new set `building` → backfill through the queue while new chunks are written to both sets → `CREATE INDEX CONCURRENTLY` → the index must be valid (`embeddingIndexStateSql`; a failed or cancelled concurrent build leaves an INVALID index that `IF NOT EXISTS` skips, so it is dropped and built again) → switch `active` in one transaction → drop the old set after a pause. Prototype: `src/testing/storage-prototype.sql.ts` and `src/lib/embeddings/storage.integration.spec.ts`.
 
 Queues (pg-boss, `apps/server`, not built in this spike):
 
@@ -145,6 +145,6 @@ Results: `eval/results/2026-12-02-run1.json` … `run4.json`. The bench is manua
 1. License of embeddinggemma (Gemma Terms of Use, with a prohibited-use policy) for a model the wizard recommends by default; the alternatives with permissive licenses (nomic-embed-text, all-minilm: Apache-2.0) are much weaker on RU/UK. Candidates to measure: multilingual-e5-small/base, bge-m3 (MIT), snowflake-arctic-embed2.
 2. Hybrid ranking: plain RRF loses to the vector alone for a multilingual model; tune it in the retrieval task (see "Quality").
 3. FTS for Russian and Ukrainian: per-language configs, and Ukrainian has no stemmer in Postgres.
-4. DNS rebinding: pin the checked address (undici dispatcher, new dependency, ADR) for embeddings and URL ingest alike.
+4. DNS rebinding: pin the checked address (undici dispatcher, new dependency, ADR) for embeddings and URL ingest alike. Accepted as a residual risk for embeddings (the admin sets the URL); to be closed in Sprint 2, before URL ingest.
 5. Chunk size against model context: all-minilm reads 256 tokens; the chunker should know the model's limit.
 6. Ollama's model digest: a model updated under the same tag changes vectors without changing the dimension; record the digest in `embedding_set` and offer a reindex when it changes.

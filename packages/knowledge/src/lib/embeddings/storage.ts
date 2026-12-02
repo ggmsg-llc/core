@@ -1,7 +1,7 @@
 import { EmbeddingError } from './errors.js';
 
 /**
- * How a vector of a given size is stored and indexed in pgvector (VX-ADR-27, proposed): HNSW
+ * How a vector of a given size is stored and indexed in pgvector (VX-ADR-27): HNSW
  * indexes `vector` up to 2000 dimensions and `halfvec` up to 4000. Larger models must be asked
  * for fewer dimensions (`dimensions`, Matryoshka) or are not supported.
  */
