@@ -1,16 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":semanticCommits"],
-  "rangeStrategy": "pin",
-  "ignoreUnstable": true,
+  "extends": ["github>vectora-os/.github:renovate-config"],
   "packageRules": [
     {
-      "description": "patch/minor: automerge on green CI (Development Spec §3.1)",
-      "matchUpdateTypes": ["patch", "minor"],
-      "automerge": true
-    },
-    {
-      "description": "Nx and Angular are upgraded together via nx migrate",
+      "description": "Nx and Angular are upgraded together via nx migrate (spec §3.1), never merged automatically",
       "matchPackageNames": [
         "nx",
         "@nx/**",
@@ -28,9 +21,34 @@
       "allowedVersions": "<6.1"
     },
     {
-      "description": "Node 26 LTS line (spec §3.1 exception)",
+      "description": "Node 26 LTS line (spec §3.1 exception): .nvmrc, engines and the node image in deploy/Dockerfile",
       "matchDepNames": ["node"],
       "allowedVersions": "<27"
+    },
+    {
+      "description": "pgvector image: only new pgvector releases for Postgres 19 on bookworm. A Postgres major upgrade is a deliberate change (PG_MAJOR in deploy/Dockerfile, pg_dump; VX-ADR-25).",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["pgvector/pgvector"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>pg\\d+-bookworm)$"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "pnpm installed in deploy/Dockerfile follows the packageManager version",
+      "managerFilePatterns": ["/^deploy/Dockerfile$/"],
+      "matchStrings": ["ARG PNPM_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "The pgvector image in Testcontainers tests and the bench stays the one docker-compose ships",
+      "managerFilePatterns": ["/\\.(ts|mts)$/"],
+      "matchStrings": [
+        "'(?<depName>pgvector/pgvector):(?<currentValue>[^']+)'"
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }
