@@ -6,7 +6,7 @@ Product and technical decisions live in Notion until dogfooding (spec §11): [pr
 
 ## Repository map
 
-- `apps/server` — NestJS 12 modular monolith: REST API (`/api`), MCP endpoint (`/mcp`), pg-boss worker; one process, role selected by `ROLE=all|api|worker`.
+- `apps/server` — NestJS 12 modular monolith: REST API (`/api`), MCP endpoint (`/mcp`), pg-boss worker; one process, role selected by `ROLE=all|api|worker`. HTTP runs on `@nestjs/platform-node` (VX-ADR-28): pass `new NodeAdapter()` to `NestFactory.create` and to `createNestApplication` in tests; there is no Express.
 - `apps/web` — Angular 22 (zoneless, Signals, standalone, esbuild) + Taiga UI 5.
 - `apps/cli` — `vectora backup|restore|doctor|create-admin|reset-password`.
 - `packages/contracts` — Zod schemas: REST DTOs, MCP tool schemas, OpenAPI, frontend types. Apache-2.0.

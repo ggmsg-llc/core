@@ -1,5 +1,6 @@
 # Vectora OS: two containers — the app and Postgres with pgvector.
 # Usage: cd deploy && docker compose up -d   →   http://localhost:8080
+# Settings: copy .env.example to .env next to this file (optional; every value has a default).
 name: vectora
 
 services:
@@ -16,6 +17,12 @@ services:
     environment:
       DATABASE_URL: postgres://vectora:${POSTGRES_PASSWORD:-vectora}@postgres:5432/vectora
       ROLE: all
+      # From .env; empty means the server's default (see .env.example). VECTORA_MIGRATE_BACKUP
+      # gets an explicit default: images built before it accepted an empty value refuse to start.
+      VECTORA_ALLOWED_HOSTS: ${VECTORA_ALLOWED_HOSTS:-}
+      VECTORA_ALLOWED_ORIGINS: ${VECTORA_ALLOWED_ORIGINS:-}
+      VECTORA_MIGRATE_BACKUP: ${VECTORA_MIGRATE_BACKUP:-on}
+      VECTORA_MIGRATE_LOCK_TIMEOUT: ${VECTORA_MIGRATE_LOCK_TIMEOUT:-}
     ports:
       # Bound to localhost by default (MCP DNS-rebinding protection, spec §7).
       - '127.0.0.1:${VECTORA_PORT:-8080}:8080'
