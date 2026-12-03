@@ -4,18 +4,18 @@ import {
   ResponseTooLargeError,
   pinnedRequest,
   type PinnedResponse,
+  type Resolve,
 } from '../net/pinned.js';
 import { EmbeddingError, EmbeddingUrlDeniedError } from './errors.js';
 import {
   embeddingsAddressCheck,
   parseBaseUrl,
   unresolvedHostError,
-  type Lookup,
 } from './url-guard.js';
 
 export interface HttpOptions {
   /** Resolves the host for each connection; the SSRF check runs on its answer. */
-  lookup?: Lookup;
+  lookup?: Resolve;
   /** Per attempt. Default 30 s. */
   timeoutMs?: number;
   /** Retries after the first attempt, only on 429, 5xx, network errors and timeouts. Default 3. */
@@ -206,6 +206,15 @@ export async function postJson(
       if (request.signal?.aborted) throw request.signal.reason as Error;
       // A denied address stays denied: no retry.
       if (error instanceof EmbeddingUrlDeniedError) throw error;
+      // The request could not be built (e.g. a header value with a line break): no retry. Node's
+      // message names the header, never its value; only its code is reported.
+      if (error instanceof TypeError) {
+        const code = (error as NodeJS.ErrnoException).code;
+        throw new EmbeddingError(
+          `The request to the embeddings endpoint ${endpoint} could not be built${code ? ` (${code})` : ''}.`,
+          'config',
+        );
+      }
       if (timeout.aborted) throw new Retryable(timedOut(), null);
       // A name that does not resolve now may resolve on the next attempt.
       if (error instanceof HostNotResolvedError) {

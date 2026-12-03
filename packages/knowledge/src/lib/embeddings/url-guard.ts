@@ -21,9 +21,6 @@ import { EmbeddingError, EmbeddingUrlDeniedError } from './errors.js';
  * environment is not used for these requests.
  */
 
-/** Resolves every address of a name; injectable for tests. */
-export type Lookup = Resolve;
-
 /** The URL-level part of the policy, without DNS: scheme, credentials. */
 export function parseBaseUrl(baseUrl: string): URL {
   let url: URL;
@@ -81,7 +78,7 @@ export function unresolvedHostError(host: string): EmbeddingError {
  */
 export async function assertAllowedBaseUrl(
   baseUrl: string,
-  lookup?: Lookup,
+  lookup?: Resolve,
   signal?: AbortSignal,
 ): Promise<URL> {
   const url = parseBaseUrl(baseUrl);

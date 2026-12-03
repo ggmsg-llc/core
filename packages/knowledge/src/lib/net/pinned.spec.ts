@@ -193,6 +193,45 @@ describe('pinnedRequest', () => {
     expect(hits).toEqual([]);
   });
 
+  it('stops reading a body that stalls halfway when the signal fires', async () => {
+    server.removeAllListeners('request');
+    server.on('request', (_req, res) => {
+      hits.push('stall');
+      res.writeHead(200, { 'content-length': '1000' });
+      res.write('x'.repeat(10)); // … and never the rest
+    });
+    const started = Date.now();
+    const response = await pinnedRequest(new URL(`http://127.0.0.1:${port}/`), {
+      method: 'GET',
+      check: notDenied,
+      signal: AbortSignal.timeout(200),
+    });
+    await expect(response.readBody(10_000)).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(2_000);
+    server.closeAllConnections();
+  });
+
+  it('refuses credentials in the URL, which would become a Basic Authorization header', async () => {
+    await expect(
+      pinnedRequest(new URL(`http://user:secret@127.0.0.1:${port}/`), {
+        method: 'GET',
+        check: notDenied,
+      }),
+    ).rejects.toThrow(/must not carry credentials/);
+    expect(hits).toEqual([]);
+  });
+
+  it('reports a request that cannot be built as a TypeError naming the header, not its value', async () => {
+    const error = await pinnedRequest(new URL(`http://127.0.0.1:${port}/`), {
+      method: 'GET',
+      headers: { authorization: 'Bearer fake-SECRET\r\nX-Injected: 1' },
+      check: notDenied,
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as Error).message).not.toContain('SECRET');
+    expect(hits).toEqual([]);
+  });
+
   it('refuses schemes other than http and https', async () => {
     await expect(
       pinnedRequest(new URL('file:///etc/passwd'), {

@@ -9,7 +9,7 @@ import {
   EmbeddingUrlDeniedError,
 } from './errors.js';
 import { createEmbeddingProvider } from './factory.js';
-import { retryAfterMs, type HttpOptions } from './http.js';
+import { postJson, retryAfterMs, type HttpOptions } from './http.js';
 import type { EmbeddingProvider } from './types.js';
 
 // Obviously fake: a key-shaped value would be (rightly) flagged by the secret scan.
@@ -321,6 +321,26 @@ describe('OpenAI-compatible provider (BYOK) against a fake server', () => {
     expect(p?.dimension).toBe(8);
     expect(calls).toBe(2);
     expect(delays).toHaveLength(1);
+  });
+
+  it('does not retry a request that cannot be built, and keeps the header value out', async () => {
+    const error = await postJson(
+      {
+        baseUrl,
+        path: '/embeddings',
+        body: { input: ['x'] },
+        headers: {
+          authorization: `Bearer ${KEY}
+X-Injected: 1`,
+        },
+      },
+      http,
+    ).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(EmbeddingError);
+    expect((error as EmbeddingError).code).toBe('config');
+    expect((error as Error).message).not.toContain('SECRET');
+    expect(server.requests).toHaveLength(0);
+    expect(delays).toEqual([]);
   });
 
   it('does not follow redirects', async () => {

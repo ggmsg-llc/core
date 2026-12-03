@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { EmbeddingError, EmbeddingUrlDeniedError } from './errors.js';
-import { assertAllowedBaseUrl, type Lookup } from './url-guard.js';
+import type { Resolve } from '../net/pinned.js';
+import { assertAllowedBaseUrl } from './url-guard.js';
 
 const resolvesTo =
-  (...addresses: string[]): Lookup =>
+  (...addresses: string[]): Resolve =>
   async () =>
     addresses.map((address) => ({
       address,
@@ -83,7 +84,7 @@ describe('assertAllowedBaseUrl', () => {
   });
 
   it('reports a name that does not resolve as a network error (retryable), not as denied', async () => {
-    const failing: Lookup = async () => {
+    const failing: Resolve = async () => {
       throw new Error('ENOTFOUND');
     };
     const error = await assertAllowedBaseUrl(
@@ -97,7 +98,7 @@ describe('assertAllowedBaseUrl', () => {
   });
 
   it('stops waiting for a hanging lookup when the signal fires', async () => {
-    const hanging: Lookup = () => new Promise(() => undefined);
+    const hanging: Resolve = () => new Promise(() => undefined);
     const started = Date.now();
     await expect(
       assertAllowedBaseUrl(

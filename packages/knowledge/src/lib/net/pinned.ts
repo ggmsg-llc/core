@@ -27,7 +27,7 @@ export interface ResolvedAddress {
 export type Resolve = (hostname: string) => Promise<ResolvedAddress[]>;
 
 export const systemResolve: Resolve = (hostname) =>
-  dnsLookup(hostname, { all: true, verbatim: true });
+  dnsLookup(hostname, { all: true, order: 'verbatim' });
 
 /**
  * The caller's policy: gets every address a host resolved to (or the literal IP) and throws to
@@ -40,17 +40,25 @@ export type AddressCheck = (
 
 /** The name did not resolve (or resolved to nothing): a network error, worth a retry. */
 export class HostNotResolvedError extends Error {
-  constructor(readonly hostname: string) {
+  readonly hostname: string;
+
+  // No parameter properties in this file: the proxy and TLS specs load it with Node's own type
+  // stripping, which does not support them.
+  constructor(hostname: string) {
     super(`Cannot resolve ${hostname}.`);
     this.name = 'HostNotResolvedError';
+    this.hostname = hostname;
   }
 }
 
 /** The response body is larger than the caller's limit; the connection is closed. */
 export class ResponseTooLargeError extends Error {
-  constructor(readonly limit: number) {
+  readonly limit: number;
+
+  constructor(limit: number) {
     super(`The response is larger than ${limit} bytes.`);
     this.name = 'ResponseTooLargeError';
+    this.limit = limit;
   }
 }
 
@@ -111,9 +119,11 @@ export async function resolveChecked(
 
 /**
  * A `lookup` for `net.connect` / `http.request`: resolves, checks, and hands the socket exactly the
- * checked addresses. Called on every new connection, so every connection is checked.
+ * checked addresses. Node calls it for every new connection to a host *name*, but never for a
+ * literal IP: that is why it is not exported, and `pinnedRequest`, which checks literal IPs
+ * itself, is the only way to use it.
  */
-export function pinnedLookup(
+function pinnedLookup(
   check: AddressCheck,
   resolve: Resolve = systemResolve,
 ): LookupFunction {
@@ -190,7 +200,8 @@ function wrap(response: IncomingMessage): PinnedResponse {
 /**
  * One HTTP(S) request over a connection to a checked address. Redirects are never followed (the
  * caller sees 3xx and decides, checking the new URL again). TLS verifies the certificate against
- * the URL's host name, not the pinned IP.
+ * the URL's host name, not the pinned IP. Throws `TypeError` for a request that cannot be built
+ * (scheme, credentials in the URL, invalid header): a configuration error, not worth a retry.
  */
 export async function pinnedRequest(
   url: URL,
@@ -200,6 +211,10 @@ export async function pinnedRequest(
     throw new TypeError(
       `Only http and https are supported, not ${url.protocol}`,
     );
+  }
+  // `http.request` would send user:password as a Basic Authorization header.
+  if (url.username || url.password) {
+    throw new TypeError('The URL must not carry credentials.');
   }
   init.signal?.throwIfAborted();
   // `net.connect` skips `lookup` for a literal IP: check it here.

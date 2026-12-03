@@ -3,7 +3,6 @@ export { classifyAddress, type AddressClass } from './address.js';
 export {
   HostNotResolvedError,
   ResponseTooLargeError,
-  pinnedLookup,
   pinnedRequest,
   resolveChecked,
   systemResolve,

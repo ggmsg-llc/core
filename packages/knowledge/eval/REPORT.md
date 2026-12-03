@@ -4,7 +4,7 @@ Task: [VX-5](https://app.notion.com/p/4280271f008881a995e3f989308ca2ea). Decisio
 
 ## Summary
 
-- One adapter interface (`EmbeddingProvider`) with two HTTP providers on plain `fetch`: Ollama (`/api/embed`) and OpenAI-compatible (`/embeddings`), plus `off`. No new dependencies.
+- One adapter interface (`EmbeddingProvider`) with two HTTP providers (on plain `fetch` in this spike; since VX-65 on `node:http` through `src/lib/net/pinned.ts`): Ollama (`/api/embed`) and OpenAI-compatible (`/embeddings`), plus `off`. No new dependencies.
 - **Best of the three: `embeddinggemma`** (768 dimensions), the only one that handles Russian, Ukrainian and cross-language queries: nDCG@10 0.920 against 0.524 for FTS alone. **Decision (product owner, 2026-12-02):** no default model yet. Its license is the Gemma Terms of Use, so multilingual models with permissive licenses are measured first ([task](https://app.notion.com/p/42a0271f0088815981bbff56aa697720)); until then the wizard does not pick a model for the user.
 - `nomic-embed-text` and `all-minilm` are English-only models. On this mixed-language set nomic only matches FTS (nDCG@10 0.544 against 0.524), and all-minilm is below it (0.462).
 - Plain RRF (k = 60, top 50 from each side) **hurts** a strong vector model: embeddinggemma drops from 0.920 to 0.657, worst on cross-language queries (0.872 → 0.293). Halving the FTS weight barely helps (0.674). Tuning the hybrid is a retrieval question for its own task, not a provider question.
