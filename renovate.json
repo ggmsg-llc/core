@@ -42,6 +42,11 @@
       "rangeStrategy": "replace"
     },
     {
+      "description": "Pin updates only replace a range with the version the lock file already installs, so the release-age wait protects nothing; with it the renovate/stability-days status of a pin PR can stay pending (PR #28)",
+      "matchUpdateTypes": ["pin", "pinDigest"],
+      "minimumReleaseAge": null
+    },
+    {
       "description": "pgvector image: only new pgvector releases for Postgres 19 on bookworm. A Postgres major upgrade is a deliberate change (PG_MAJOR in deploy/Dockerfile, pg_dump; VX-ADR-25).",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["pgvector/pgvector"],
