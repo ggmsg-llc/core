@@ -106,10 +106,10 @@ createEmbeddingProvider(config, options?): Promise<EmbeddingProvider | null>; //
 
 Also: only http and https; no credentials in the URL; decimal, octal and hex IPv4 forms are normalized by the URL parser before the check; redirects are not followed.
 
-Known limitations:
+Limitations found in this spike, closed by VX-65 ([VX-ADR-30](https://app.notion.com/p/42b0271f008881f0af4bc27770d3e0c1)):
 
-- The host is resolved by the check and again by `fetch`. A DNS answer that changes in between (DNS rebinding) is not caught. Pinning the checked address needs a custom undici dispatcher, which is a new dependency (ADR).
-- Node 26 `fetch` ignores `HTTP_PROXY` unless the operator sets `NODE_USE_ENV_PROXY=1` (or `--use-env-proxy`). With it, the proxy resolves the host itself, so the check does not bind the real destination (the same class as rebinding), and over http the key reaches the proxy in clear text. Do not set it for the Vectora process.
+- ~~The host is resolved by the check and again by `fetch`; a DNS answer that changes in between (DNS rebinding) is not caught.~~ Requests now go through `src/lib/net/pinned.ts`: the check runs in the socket's `lookup`, and the connection uses exactly the checked addresses.
+- ~~With `NODE_USE_ENV_PROXY=1` the proxy resolves the host itself.~~ Pinned requests never use a proxy from the environment.
 
 **BYOK key.** Read only from `VECTORA_EMBEDDINGS_*` environment variables or the file named by `<name>_FILE`; `apiKeyRef` cannot name anything else, so the config cannot send `DATABASE_URL` or another secret as a Bearer token. A key must be printable ASCII without spaces (no line breaks, tabs, NUL or non-ASCII). An `apiKeyRef` that is not a valid name is never quoted back, in case the admin pasted the key itself there. The key travels only in the `Authorization` header. Error messages carry the endpoint (origin and path, no query string), the HTTP status and a provider error code matching `[A-Za-z0-9_.-]{1,64}` that does not occur in a request header, never headers, the request body or free text from the response.
 
@@ -145,6 +145,6 @@ Results: `eval/results/2026-12-02-*.json` (see "Variance"). The bench is manual 
 1. License of embeddinggemma (Gemma Terms of Use, with a prohibited-use policy) for a model the wizard recommends by default; the alternatives with permissive licenses (nomic-embed-text, all-minilm: Apache-2.0) are much weaker on RU/UK. Candidates to measure: multilingual-e5-small/base, bge-m3 (MIT), snowflake-arctic-embed2.
 2. Hybrid ranking: plain RRF loses to the vector alone for a multilingual model; tune it in the retrieval task (see "Quality").
 3. FTS for Russian and Ukrainian: per-language configs, and Ukrainian has no stemmer in Postgres.
-4. DNS rebinding: pin the checked address (undici dispatcher, new dependency, ADR) for embeddings and URL ingest alike. Accepted as a residual risk for embeddings (the admin sets the URL); to be closed in Sprint 2, before URL ingest.
+4. ~~DNS rebinding: pin the checked address for embeddings and URL ingest alike.~~ Closed by VX-65: `node:http` with a checking `lookup`, no new dependency (VX-ADR-30).
 5. Chunk size against model context: all-minilm reads 256 tokens; the chunker should know the model's limit.
 6. Ollama's model digest: a model updated under the same tag changes vectors without changing the dimension; record the digest in `embedding_set` and offer a reindex when it changes.

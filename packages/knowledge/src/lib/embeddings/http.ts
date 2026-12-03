@@ -1,9 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { EmbeddingError } from './errors.js';
-import { assertAllowedBaseUrl, type Lookup } from './url-guard.js';
+import {
+  HostNotResolvedError,
+  ResponseTooLargeError,
+  pinnedRequest,
+  type PinnedResponse,
+} from '../net/pinned.js';
+import { EmbeddingError, EmbeddingUrlDeniedError } from './errors.js';
+import {
+  embeddingsAddressCheck,
+  parseBaseUrl,
+  unresolvedHostError,
+  type Lookup,
+} from './url-guard.js';
 
 export interface HttpOptions {
-  fetch?: typeof fetch;
+  /** Resolves the host for each connection; the SSRF check runs on its answer. */
   lookup?: Lookup;
   /** Per attempt. Default 30 s. */
   timeoutMs?: number;
@@ -110,35 +121,8 @@ function errorCode(body: string, secrets: readonly string[]): string | null {
   return null;
 }
 
-async function readCapped(response: Response, limit: number): Promise<string> {
-  const declared = Number(response.headers.get('content-length'));
-  if (declared > limit) {
-    await response.body?.cancel();
-    throw new EmbeddingError(
-      `The embeddings response is larger than ${limit} bytes.`,
-      'bad-response',
-      response.status,
-    );
-  }
-  if (!response.body) return '';
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      throw new EmbeddingError(
-        `The embeddings response is larger than ${limit} bytes.`,
-        'bad-response',
-        response.status,
-      );
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString('utf8');
+function headerValue(value: string | string[] | undefined): string | null {
+  return (Array.isArray(value) ? value[0] : value) ?? null;
 }
 
 class Retryable extends Error {
@@ -151,14 +135,14 @@ class Retryable extends Error {
 }
 
 /**
- * POSTs JSON and returns the parsed response. Checks the base URL against the SSRF policy before
- * every attempt, does not follow redirects, and retries only what can succeed on a second try.
+ * POSTs JSON and returns the parsed response. Checks the base URL against the SSRF policy on every
+ * connection, pinned to the checked address; does not follow redirects; retries only what can
+ * succeed on a second try.
  */
 export async function postJson(
   request: PostJsonRequest,
   options: HttpOptions = {},
 ): Promise<unknown> {
-  const doFetch = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 30_000;
   const maxRetries = options.maxRetries ?? 3;
   const backoffMs = options.backoffMs ?? 500;
@@ -188,41 +172,25 @@ export async function postJson(
 
   async function attemptOnce(): Promise<unknown> {
     request.signal?.throwIfAborted();
-    // One deadline for the DNS check and the request.
+    // Scheme and credentials: refused at once, never retried.
+    const base = parseBaseUrl(request.baseUrl);
+    const url = joinPath(base, request.path);
+    const endpoint = describeEndpoint(url);
+    // One deadline for the DNS check, the connection and the response.
     const timeout = AbortSignal.timeout(timeoutMs);
     const signal = request.signal
       ? AbortSignal.any([request.signal, timeout])
       : timeout;
-    let base: URL;
-    try {
-      base = await assertAllowedBaseUrl(
-        request.baseUrl,
-        options.lookup,
-        signal,
+    const timedOut = () =>
+      new EmbeddingError(
+        `The embeddings endpoint ${endpoint} did not answer within ${Math.round(timeoutMs / 1000)} s.`,
+        'timeout',
       );
-    } catch (error) {
-      if (request.signal?.aborted) throw request.signal.reason as Error;
-      if (timeout.aborted) {
-        throw new Retryable(
-          new EmbeddingError(
-            `Resolving the embeddings host took longer than ${Math.round(timeoutMs / 1000)} s.`,
-            'timeout',
-          ),
-          null,
-        );
-      }
-      // A name that does not resolve now may resolve on the next attempt; a denied one never will.
-      if (error instanceof EmbeddingError && error.code === 'network') {
-        throw new Retryable(error, null);
-      }
-      throw error;
-    }
-    const url = joinPath(base, request.path);
-    const endpoint = describeEndpoint(url);
 
-    let response: Response;
+    let response: PinnedResponse;
     try {
-      response = await doFetch(url, {
+      // The address check runs on the connection's own DNS answer (VX-ADR-30): no rebinding window.
+      response = await pinnedRequest(url, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -230,19 +198,18 @@ export async function postJson(
           ...request.headers,
         },
         body: JSON.stringify(request.body),
-        redirect: 'manual',
+        check: embeddingsAddressCheck(base),
+        resolve: options.lookup,
         signal,
       });
-    } catch {
+    } catch (error) {
       if (request.signal?.aborted) throw request.signal.reason as Error;
-      if (timeout.aborted) {
-        throw new Retryable(
-          new EmbeddingError(
-            `The embeddings endpoint ${endpoint} did not answer within ${Math.round(timeoutMs / 1000)} s.`,
-            'timeout',
-          ),
-          null,
-        );
+      // A denied address stays denied: no retry.
+      if (error instanceof EmbeddingUrlDeniedError) throw error;
+      if (timeout.aborted) throw new Retryable(timedOut(), null);
+      // A name that does not resolve now may resolve on the next attempt.
+      if (error instanceof HostNotResolvedError) {
+        throw new Retryable(unresolvedHostError(error.hostname), null);
       }
       // The cause can quote the request; only the endpoint is reported.
       throw new Retryable(
@@ -255,7 +222,7 @@ export async function postJson(
     }
 
     if (response.status >= 300 && response.status < 400) {
-      await response.body?.cancel();
+      response.discard();
       throw new EmbeddingError(
         `The embeddings endpoint ${endpoint} answered with a redirect (HTTP ${response.status}), ` +
           'which is not followed: set the base URL to the final address.',
@@ -266,22 +233,28 @@ export async function postJson(
 
     let text: string;
     try {
-      text = await readCapped(response, maxBytes);
+      text = (await response.readBody(maxBytes)).toString('utf8');
     } catch (error) {
-      if (error instanceof EmbeddingError) throw error;
+      if (error instanceof ResponseTooLargeError) {
+        throw new EmbeddingError(
+          `The embeddings response is larger than ${maxBytes} bytes.`,
+          'bad-response',
+          response.status,
+        );
+      }
       if (request.signal?.aborted) throw request.signal.reason as Error;
       throw new Retryable(
-        new EmbeddingError(
-          timeout.aborted
-            ? `The embeddings endpoint ${endpoint} did not answer within ${Math.round(timeoutMs / 1000)} s.`
-            : `The connection to the embeddings endpoint ${endpoint} broke.`,
-          timeout.aborted ? 'timeout' : 'network',
-        ),
+        timeout.aborted
+          ? timedOut()
+          : new EmbeddingError(
+              `The connection to the embeddings endpoint ${endpoint} broke.`,
+              'network',
+            ),
         null,
       );
     }
 
-    if (!response.ok) {
+    if (response.status < 200 || response.status > 299) {
       const code = errorCode(
         text,
         Object.entries(request.headers ?? {})
@@ -296,7 +269,7 @@ export async function postJson(
       if (response.status === 429 || response.status >= 500) {
         throw new Retryable(
           error,
-          retryAfterMs(response.headers.get('retry-after')),
+          retryAfterMs(headerValue(response.headers['retry-after'])),
         );
       }
       throw error;

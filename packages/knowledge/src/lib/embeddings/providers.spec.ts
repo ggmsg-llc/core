@@ -272,6 +272,32 @@ describe('OpenAI-compatible provider (BYOK) against a fake server', () => {
     expect(server.requests).toHaveLength(1);
   });
 
+  it('uses one DNS answer for the check and the connection (no rebinding window)', async () => {
+    const port = new URL(baseUrl).port;
+    const calls: string[] = [];
+    // The name exists only in this resolver: the request can reach the server only through the
+    // answer that was checked, and each connection asks exactly once.
+    http = {
+      ...http,
+      lookup: async (hostname) => {
+        calls.push(hostname);
+        return [{ address: '127.0.0.1', family: 4 }];
+      },
+    };
+    const p = await createEmbeddingProvider(
+      {
+        provider: 'openai-compatible',
+        baseUrl: `http://ollama.pinned.test:${port}/v1`,
+        model: 'm',
+        apiKeyRef: 'VECTORA_EMBEDDINGS_API_KEY',
+      },
+      { env: { VECTORA_EMBEDDINGS_API_KEY: KEY }, http },
+    );
+    await p?.embed(['x'], 'document');
+    expect(server.requests).toHaveLength(2);
+    expect(calls).toEqual(['ollama.pinned.test', 'ollama.pinned.test']);
+  });
+
   it('retries when the host does not resolve for a moment (restarting container)', async () => {
     const port = new URL(baseUrl).port;
     let calls = 0;
