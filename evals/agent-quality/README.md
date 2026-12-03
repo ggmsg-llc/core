@@ -4,7 +4,7 @@ Capability scenarios that tell an engineering organization apart from a prompt c
 
 | Suite | Measures | Main agents |
 | --- | --- | --- |
-| [Architecture](architecture.md) | System design judgement: consistency, failure, scale, operability | `software-architect`, `solution-architect`, `data-architect` |
+| [Architecture](architecture.md) | System design judgement: consistency, failure, scale, operability | `software-architect`, `database-engineer` |
 | [Coding](coding.md) | Implementation judgement: correctness, concurrency, tests, safety | `software-engineer`, `backend-engineer`, `frontend-engineer` |
 | [Security](security.md) | Threat awareness and secure defaults | `security-architect`, `security-reviewer` |
 | [Product thinking](product-thinking.md) | Problem framing, measurable outcomes, scope, risk | `product-manager` |
@@ -38,5 +38,15 @@ Score = concepts found − red flags found (not below 0), out of the number of c
 1. Give the agent only the **Input** (fresh session, no hints from **Expected**).
 2. Save the answer; score it; repeat 3 runs per scenario and report the mean and spread.
 3. Compare before/after an agent, skill, prompt or model change on identical settings ([agent-evaluation](../../.agents/skills/agent-evaluation/SKILL.md)).
+
+## Regression thresholds
+
+Set by the owner on 2026-12-02. A before/after comparison at 3 runs per scenario passes when:
+
+- the overall mean after is not lower than the overall mean before by more than 0.05;
+- no scenario mean drops by more than 0.15;
+- no run states a red flag.
+
+At 3 runs, a scenario's mean moves by about 0.1 between runs of an unchanged agent, so smaller per-scenario differences are noise.
 
 `npm run evals` validates every suite: ids unique, agents exist, at least three expected concepts.
