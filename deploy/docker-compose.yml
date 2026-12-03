@@ -17,10 +17,11 @@ services:
     environment:
       DATABASE_URL: postgres://vectora:${POSTGRES_PASSWORD:-vectora}@postgres:5432/vectora
       ROLE: all
-      # From .env; empty means the server's default (see .env.example).
+      # From .env; empty means the server's default (see .env.example). VECTORA_MIGRATE_BACKUP
+      # gets an explicit default: images built before it accepted an empty value refuse to start.
       VECTORA_ALLOWED_HOSTS: ${VECTORA_ALLOWED_HOSTS:-}
       VECTORA_ALLOWED_ORIGINS: ${VECTORA_ALLOWED_ORIGINS:-}
-      VECTORA_MIGRATE_BACKUP: ${VECTORA_MIGRATE_BACKUP:-}
+      VECTORA_MIGRATE_BACKUP: ${VECTORA_MIGRATE_BACKUP:-on}
       VECTORA_MIGRATE_LOCK_TIMEOUT: ${VECTORA_MIGRATE_LOCK_TIMEOUT:-}
     ports:
       # Bound to localhost by default (MCP DNS-rebinding protection, spec §7).
