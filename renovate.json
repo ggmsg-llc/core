@@ -1,7 +1,14 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>vectora-os/.github:renovate-config"],
+  "osvVulnerabilityAlerts": true,
+  "dependencyDashboardOSVVulnerabilitySummary": "unresolved",
   "packageRules": [
+    {
+      "description": "Peer dependencies stay ranges: the org default rangeStrategy pin would pin them to the newest version, so pnpm installs a second copy next to the root one (two @angular/core in one app)",
+      "matchDepTypes": ["peerDependencies"],
+      "rangeStrategy": "widen"
+    },
     {
       "description": "Nx and Angular are upgraded together via nx migrate (spec §3.1), never merged automatically",
       "matchPackageNames": [

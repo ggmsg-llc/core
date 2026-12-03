@@ -21,3 +21,11 @@ minimumReleaseAgeExclude:
   - '@taiga-ui/icons@5.35.0'
   - '@taiga-ui/kit@5.35.0'
   - '@taiga-ui/styles@5.35.0'
+# Security (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4): ng-morph 5.0.2, used only by the Taiga UI
+# schematics (ng update), pins minimatch 10.2.6; its ts-morph 27 (@ts-morph/common 0.28) and
+# multimatch 8 bring the same version. minimatch 11 keeps the API (it only drops Node 18).
+# Remove these overrides when ng-morph depends on minimatch >= 11.0.8.
+overrides:
+  'ng-morph>minimatch': 11.0.8
+  '@ts-morph/common>minimatch': 11.0.8
+  'multimatch>minimatch': 11.0.8
