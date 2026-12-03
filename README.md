@@ -49,3 +49,6 @@ Vectora OS is open source under two licenses:
 Contributions come in under the [CLA](CLA.md), which also lets the project offer commercial terms.
 
 Each package declares its license in the `license` field of its `package.json`, and every source file starts with a matching `// SPDX-License-Identifier:` line; lint fails without it and `pnpm nx lint <project> --fix` adds it. Dependencies are checked against the same split — [docs/licenses.md](docs/licenses.md).
+
+
+TEST BY ANOTHER ACCOUNT
