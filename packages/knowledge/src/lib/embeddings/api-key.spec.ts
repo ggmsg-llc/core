@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { resolveApiKey } from './api-key.js';
 import { EmbeddingError } from './errors.js';
 

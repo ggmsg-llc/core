@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { type DynamicModule, Logger, Module } from '@nestjs/common';
 import { QUEUE_CONFIG, type QueueConfig } from './queue.config.js';
 import { QueueService } from './queue.service.js';

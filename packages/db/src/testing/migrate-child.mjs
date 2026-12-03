@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // A separate OS process that runs the built runner (dist/), for the "two processes start at
 // once" test. Prints its MigrationReport as JSON on the last stdout line.
 // argv: <migrationsFolder> <backupDir> <startAtEpochMs>; DATABASE_URL in the environment.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { parseToken } from './api-token.js';
 import { ApiTokenService } from './api-token.service.js';
 import { InMemoryApiTokenStore } from './api-token.store.js';

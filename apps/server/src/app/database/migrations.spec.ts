@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { join, resolve } from 'node:path';
 import { migrationConfigFromEnv, migrationSteps } from './migrations.js';
 

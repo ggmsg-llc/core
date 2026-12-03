@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { Module } from '@nestjs/common';
 import { McpAccessGuard } from './mcp-access.guard.js';
 import { MCP_CONFIG, type McpConfig, mcpConfigFromEnv } from './mcp.config.js';

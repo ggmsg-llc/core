@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Manual embeddings benchmark (VX-5). Not part of CI or `pnpm verify`: it needs an Ollama you
  * started yourself and Docker for Postgres.

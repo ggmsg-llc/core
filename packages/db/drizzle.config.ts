@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { defineConfig } from 'drizzle-kit';
 
 // Generates SQL migrations from the schema (VX-ADR-24). Migrations are applied by the runner in

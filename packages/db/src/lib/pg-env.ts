@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** libpq URL parameters passed on to pg_dump (the rest of the query string is ignored). */
 const SSL_PARAMS = {
   sslrootcert: 'PGSSLROOTCERT',

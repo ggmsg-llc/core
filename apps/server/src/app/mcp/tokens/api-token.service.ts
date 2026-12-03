@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { ApiTokenScope } from '@vectora-os/contracts';
 import {
   API_TOKEN_MAX_TTL_DAYS,

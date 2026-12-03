@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import pg from 'pg';
 import { MigrationLockTimeoutError, SchemaNotReadyError } from './errors.js';
 import type { Backup, BackupResult } from './pg-dump.js';

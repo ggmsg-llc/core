@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type { ProjectSummary } from '@vectora-os/contracts';
 
 export const PROJECTS_READER = Symbol('ProjectsReader');

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { cpus, totalmem, type as osType } from 'node:os';
 import type { WorkOptions } from 'pg-boss';
 import {

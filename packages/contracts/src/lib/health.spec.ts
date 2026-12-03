@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { HealthResponse } from './health.js';
 
 describe('HealthResponse', () => {

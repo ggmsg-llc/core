@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /** Exit code of a process that refuses to start on a database it must not touch. */
 export const EXIT_SCHEMA_INCOMPATIBLE = 3;
 

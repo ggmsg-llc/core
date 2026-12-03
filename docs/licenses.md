@@ -20,6 +20,17 @@ pnpm licenses:test    # tests of the checker itself
 - A workspace package without a `license` field is under the root license, AGPL-3.0-only. That is why an Apache-2.0 package cannot depend on it.
 - Only installed packages are checked: CI on Linux checks the Linux variants of platform-specific packages.
 
+## License headers in our own code
+
+Every `.ts`/`.js`/`.mjs`/`.mts` file in an Nx project starts with `// SPDX-License-Identifier: <license>` (after a shebang, if there is one), where `<license>` is the `license` field of the nearest `package.json` that has one — so a package's files follow the package (task VX-40). The ESLint rule `spdx/header` ([tools/spdx/spdx-header.mjs](../tools/spdx/spdx-header.mjs)) enforces it in every project's `lint`:
+
+```bash
+pnpm nx lint <project> --fix   # add or correct the headers
+pnpm spdx:test                 # tests of the rule itself
+```
+
+A new package sets `license` in its `package.json`; without it, it falls back to the workspace root (AGPL-3.0-only).
+
 ## When the check fails
 
 The output names the package, version and reason, and suggests `pnpm why <package>` to see who pulls it in. Then:

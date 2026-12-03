@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Every message is written by this package: no request headers, no request body (the texts being
  * embedded) and no API key ever reach it, and the response body only as a short, filtered code.
