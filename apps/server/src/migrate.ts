@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Manual migrations in the Vectora image (VX-ADR-25):
  *   docker compose run --rm vectora node migrate.js            # migrate now (same lock and backup as startup)

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { Controller, Get } from '@nestjs/common';
 import { HealthResponse } from '@vectora-os/contracts';
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * API token administration until Settings → Tokens exists in the UI.
  *

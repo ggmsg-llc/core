@@ -39,4 +39,13 @@ Contributions are accepted under the [Contributor License Agreement](CLA.md): on
 
 ## License
 
-AGPL-3.0-only ([LICENSE](LICENSE)); `packages/contracts` — Apache-2.0.
+Vectora OS is open source under two licenses:
+
+| Part                                                                             | License                                  | Why                                                                                                                             |
+| -------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Server, web app, CLI and internal packages (`apps/*`, `packages/*` except below) | [AGPL-3.0-only](LICENSE)                 | Whoever runs a modified Vectora OS as a network service offers its source to the users of that service.                         |
+| `packages/contracts` — REST and MCP schemas                                      | [Apache-2.0](packages/contracts/LICENSE) | Integrations, SDKs and agent tooling can use the contracts in code under any license. SDKs and examples will be Apache-2.0 too. |
+
+Contributions come in under the [CLA](CLA.md), which also lets the project offer commercial terms.
+
+Each package declares its license in the `license` field of its `package.json`, and every source file starts with a matching `// SPDX-License-Identifier:` line; lint fails without it and `pnpm nx lint <project> --fix` adds it. Dependencies are checked against the same split — [docs/licenses.md](docs/licenses.md).

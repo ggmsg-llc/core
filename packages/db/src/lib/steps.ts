@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import type pg from 'pg';
 
 /** Where one part of the schema stands against this build. */

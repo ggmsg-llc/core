@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { loadGoldenSet } from '../../testing/golden-set.js';
 
 describe('golden set (eval/fixtures)', () => {

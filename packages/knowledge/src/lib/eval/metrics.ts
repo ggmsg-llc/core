@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Retrieval metrics for the golden set (VX-ADR-14). `relevant` maps a chunk id to its grade:
  * 2 = answers the query, 1 = related. Recall and MRR count any grade > 0; nDCG uses the grades.

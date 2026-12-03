@@ -48,7 +48,8 @@
     "org": "node runtime/cli.mjs",
     "new": "node scripts/new.mjs",
     "licenses:check": "node tools/licenses/check-licenses.mjs",
-    "licenses:test": "node --test tools/licenses/"
+    "licenses:test": "node --test tools/licenses/",
+    "spdx:test": "node --test tools/spdx/"
   },
   "dependencies": {
     "@angular/cdk": "~22.3.0",

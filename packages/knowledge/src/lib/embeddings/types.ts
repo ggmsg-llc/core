@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Embeddings are a derived index (spec §3, VX-ADR-14): search works without them (FTS only), and
  * `createEmbeddingProvider` returns `null` when they are off.

@@ -30,6 +30,9 @@ jobs:
         run: |
           pnpm licenses:test
           pnpm licenses:check
+      # The SPDX header lint rule itself (VX-40); the headers are checked by each project's lint.
+      - name: SPDX header rule
+        run: pnpm spdx:test
       - name: Nx sync check
         run: pnpm nx sync:check
       - name: Build

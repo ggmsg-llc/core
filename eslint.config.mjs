@@ -1,4 +1,5 @@
 import nx from '@nx/eslint-plugin';
+import spdx from './tools/spdx/spdx-header.mjs';
 
 const eslintConfig = [
   ...nx.configs['flat/base'],
@@ -45,8 +46,9 @@ const eslintConfig = [
       '**/*.cjs',
       '**/*.mjs',
     ],
-    // Override or add rules here
-    rules: {},
+    // License header from the nearest package.json (VX-40, docs/licenses.md); `--fix` adds it.
+    plugins: { spdx },
+    rules: { 'spdx/header': 'error' },
   },
 ];
 

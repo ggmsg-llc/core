@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // Test-only stand-in for pg_dump: runs pg_dump 19 inside the Testcontainers Postgres, so tests
 // exercise the real tool on hosts without postgresql-client-19. Called by PgDumpBackup exactly
 // like pg_dump; the connection comes from PGUSER/PGPASSWORD/PGDATABASE, which `docker exec -e NAME`

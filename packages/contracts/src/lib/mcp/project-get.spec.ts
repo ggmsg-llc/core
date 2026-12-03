@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { ProjectGetInput, ProjectGetOutput } from './project-get.js';
 import { ApiTokenScope } from './scopes.js';
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { type INestApplication, RequestMethod } from '@nestjs/common';
 
 /** HTTP setup shared by `main.ts` and the integration tests. */
