@@ -32,7 +32,8 @@
             "context": "Docker image + compose smoke",
             "integration_id": 15368
           },
-          { "context": "check", "integration_id": 15368 }
+          { "context": "check", "integration_id": 15368 },
+          { "context": "cla", "integration_id": 15368 }
         ]
       }
     }

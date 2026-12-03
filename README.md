@@ -31,6 +31,10 @@ pnpm start:web       # http://localhost:4200
 
 Repository layout, commands and rules for contributors and agents — [AGENTS.md](AGENTS.md).
 
+## Contributing
+
+Contributions are accepted under the [Contributor License Agreement](CLA.md): on your first pull request a bot asks you to sign it with a comment. It lets the project offer Vectora OS under commercial terms as well ([PRODUCT.md](PRODUCT.md)).
+
 ## License
 
 AGPL-3.0-only ([LICENSE](LICENSE)); `packages/contracts` — Apache-2.0.
